@@ -95,7 +95,7 @@ function _chol_split(m::AbstractMatrix{<:Number}, tol::Real)
 end
 
 """
-    _overlap_leading_boundaries(As; tol, maxiter, verbosity) -> (η, Vl, Vr)
+    _overlap_leading_boundaries(As; tol, maxiter, verbosity, krylovdim) -> (η, Vl, Vr)
 
 周期转移矩阵的左右主导边界本征对（InfiniteTEMPO 的
 `overlap_leading_boundaries`）：随机秩 1 PSD 初值出发，左边界为
@@ -104,7 +104,8 @@ end
 不一致时告警。
 """
 function _overlap_leading_boundaries(As::AbstractVector{<:Array{T,3}};
-                                     tol::Real, maxiter::Int, verbosity::Int = 0) where {T}
+                                     tol::Real, maxiter::Int, verbosity::Int = 0,
+                                     krylovdim::Int = Defaults.krylovdim) where {T}
     D = size(As[1], 1)
     tml = TransferMatrix(As, As; side = :left)
     tmr = TransferMatrix(As, As; side = :right)
@@ -112,7 +113,7 @@ function _overlap_leading_boundaries(As::AbstractVector{<:Array{T,3}};
     vr = randn(T, D, D)
     vl = vl * vl'
     vr = vr * vr'
-    alg = KrylovKit.Arnoldi(; tol = tol, maxiter = maxiter, krylovdim = Defaults.krylovdim)
+    alg = KrylovKit.Arnoldi(; tol = tol, maxiter = maxiter, krylovdim = krylovdim)
     λl, Vl = gauge_fixedpoint(tml, vec(vl), :LM, alg)
     λr, Vr = gauge_fixedpoint(tmr, vec(vr), :LM, alg)
     verbosity >= 2 && println("left/right leading eigenvalues: $λl, $λr")
@@ -157,7 +158,8 @@ function mixedcanonicalize2!(x::AbstractVector{<:Array{T,3}},
     tolchol = max(_chol_split_tol(alg.trunc), _CHOL_SPLIT_TOL)
     g = alg.alg_environments isa DynamicTol ? alg.alg_environments.alg : alg.alg_environments
     η, Vl, Vr = _overlap_leading_boundaries(x; tol = g.tol, maxiter = g.maxiter,
-                                            verbosity = alg.verbosity)
+                                            verbosity = alg.verbosity,
+                                            krylovdim = get(g, :krylovdim, Defaults.krylovdim))
 
     Y = _chol_split(Vl, tolchol)      # (r×D),  Y'Y ≈ Vl
     X = _chol_split(Vr, tolchol)'     # (D×r'), XX' ≈ Vr

@@ -250,13 +250,13 @@ fixedpoint(operator, x₀, which::Symbol, alg::DynamicTol) =
 mult/compress/hadamard 的环境通道在实输入下融合转移的 leading vector 可为复
 （MPSKit 对齐：环境按解的实际 eltype 存放、通道升为复算术——eigsolve 的
 复 Ritz 向量承载该提升；schursolve 的实 Schur 形式无法表示复本征对）。
-`krylovdim` 取 `Defaults.krylovdim`；`eager` 可用 `alg.eager` 覆盖，默认
+`krylovdim` 可用 `alg.krylovdim` 覆盖（缺省取 `Defaults.krylovdim`）；`eager` 可用 `alg.eager` 覆盖，默认
 `true`（与 IMA 引擎既有行为及 MPSKit `approximate` 逐迭代对齐一致；调用方
 （如 InfiniteTEMPO 的 native IDMRG1 环境通道）如需完整收敛语义可显式传
 `eager = false`——近平坦谱下提前返回的本征值误差被谱隙放大，见
 `fixedpoint(::KrylovKit.Arnoldi)` 的说明。"
 function fixedpoint(operator, x₀, which::Symbol, alg::NamedTuple;
-                    krylovdim::Int = Defaults.krylovdim)
+                    krylovdim::Int = get(alg, :krylovdim, Defaults.krylovdim))
     vals, vecs, _ = _eigsolve(operator, x₀, 1, which;
                               ishermitian = get(alg, :ishermitian, false),
                               tol = alg.tol, krylovdim = krylovdim,
