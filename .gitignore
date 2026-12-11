@@ -7,3 +7,6 @@ Manifest.toml
 # 开发用目录
 debug/
 plan/
+
+# PDF 产物
+*.pdf
