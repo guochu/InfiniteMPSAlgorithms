@@ -49,7 +49,7 @@ prodimps(phydims::AbstractVector{Int}, states::AbstractVector{Int} = ones(Int, l
 # ---------------- MPO constructors ----------------
 
 """
-    identityimpo([T=Float64,] phydims) -> DenseIMPO
+    identityimpo([T=Float64,] phydims) -> NonCanonicalIMPO
 
 Identity MPO: bond dimension 1, `W[1, u, 1, d] = δ(u, d)`.
 """
@@ -62,7 +62,7 @@ function identityimpo(::Type{T}, phydims::AbstractVector{Int}) where {T<:Number}
         end
         Ws[ℓ] = W
     end
-    return DenseIMPO(Ws)
+    return NonCanonicalIMPO(Ws)
 end
 identityimpo(phydims::AbstractVector{Int}) = identityimpo(Float64, phydims)
 
@@ -159,7 +159,7 @@ function changebond!(ψ::CanonicalIMPS; D::Int, noise::Real = 1e-10, kwargs...)
 end
 
 """
-    changebond!(ψ::DenseIMPS; D::Int, noise::Real = 1e-10) -> ψ
+    changebond!(ψ::NonCanonicalIMPS; D::Int, noise::Real = 1e-10) -> ψ
 
 [`changebond!`](@ref) 的 Dense 版：`As` 张量串逐站经 [`resize_bonds`](@ref)
 调到 `D`（不足则扩容、超出则截取前导子块）。Dense 家族不
@@ -168,7 +168,7 @@ end
 
 `noise` 语义同 [`CanonicalIMPS`](@ref) 版（`0` 即零填充，张量串严格不变）。
 """
-function changebond!(ψ::DenseIMPS; D::Int, noise::Real = 1e-10)
+function changebond!(ψ::NonCanonicalIMPS; D::Int, noise::Real = 1e-10)
     all(bonddim(ψ, ℓ) == D for ℓ in 1:length(ψ)) && return ψ
     for ℓ in 1:length(ψ)
         ψ.As[ℓ] = resize_bonds(ψ.As[ℓ], D; noise = noise)

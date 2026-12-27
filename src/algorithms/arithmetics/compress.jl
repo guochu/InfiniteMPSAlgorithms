@@ -39,7 +39,7 @@ function svdguess_compress(x::CanonicalIMPO, D::Int; kwargs...)
     return W
 end
 
-"`svdguess_compress` 的 [`AbstractInfiniteMPS`](@ref) 泛型入口（`DenseIMPS` 等
+"`svdguess_compress` 的 [`AbstractInfiniteMPS`](@ref) 泛型入口（`NonCanonicalIMPS` 等
 非规范链：对 `.AL` 家族视图做流式 SVD 截断后混合规范化——初态恒为
 `CanonicalIMPS`；`kwargs` 透传其构造器）。"
 svdguess_compress(x::AbstractInfiniteMPS, D::Int; kwargs...) =
@@ -69,7 +69,7 @@ end
 Bond-dimension-`alg.D` variational approximation of a single chain (mirroring
 MPSKit's `approximate`: maximize the overlap between the compressed chain and
 the input chain, fixed point = the best rank-`D` approximation in the
-ring-trace fidelity sense). `DenseIMPS`/`CanonicalIMPS`（及 `DenseIMPO`/
+ring-trace fidelity sense). `NonCanonicalIMPS`/`CanonicalIMPS`（及 `NonCanonicalIMPO`/
 `CanonicalIMPO`）皆可直接输入——dense 类型经 `getproperty` 家族视图直接作为
 压缩目标（不做规范转换），输出类型恒为 `CanonicalIMPS`/`CanonicalIMPO`.
 The default initial guess is
@@ -97,7 +97,7 @@ function compress(W::AbstractInfiniteMPO, alg::CompressionAlgorithm)
     # （AC[ℓ] = AL[ℓ]·C[ℓ]），周期 trace 是规范依赖的加权量，作为压缩目标会
     # 定义另一个变分问题（与 `mult!` 的因子化目标不等价）。
     # `vectorize`：CanonicalIMPO 逐家族携带规范数据（其 AL 家族正是该 ray 的
-    # 左正则串）；DenseIMPO 为纯融合视图（不做规范转换）。
+    # 左正则串）；NonCanonicalIMPO 为纯融合视图（不做规范转换）。
     ket = vectorize(W)
     D = something(_alg_guess_dim(alg), max_bonddim(ket))
     envs = OverlapCache(svdguess_compress(ket, D), ket, alg.alg_environments)
@@ -114,8 +114,8 @@ end
 In-place [`compress`](@ref): `out` is the user-provided chain to be optimized
 as the initial guess——**its bond profile is kept as given**（目标键维由调用者
 通过初猜控制，引擎不做 `changebond!` 预处理）.
-The target accepts `DenseIMPS`/
-`CanonicalIMPS`（及 `DenseIMPO`/`CanonicalIMPO`，dense 类型经 `getproperty`
+The target accepts `NonCanonicalIMPS`/
+`CanonicalIMPS`（及 `NonCanonicalIMPO`/`CanonicalIMPO`，dense 类型经 `getproperty`
 家族视图直接参与，不做规范转换）. The optimized result is written back
 into `out`——类型守卫：通道算术类型宽于 `out` 的标量类型时（如实 `out` 遇复
 通道），结果无法原地表示，此时 `out` 保持不变，

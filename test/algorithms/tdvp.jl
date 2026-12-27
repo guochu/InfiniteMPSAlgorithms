@@ -37,7 +37,7 @@
     _, bulk = heisenberg_xxz(T = T)
     W2 = timeevompo(SparseIMPO([bulk]), -im * 0.01, WII())
     # 严格施加（W * ψ 的规范代表；二参数 mult 已删除，等价表达）
-    apply_exact(W, ψ) = CanonicalIMPS((W * DenseIMPS(collect(ψ.AL))).As)
+    apply_exact(W, ψ) = CanonicalIMPS((W * NonCanonicalIMPS(collect(ψ.AL))).As)
     outψ = apply_exact(W2, ψg)
     @test abs(real(expectationvalue(outψ, Hm) / 2) - e0) < 1e-6
 end

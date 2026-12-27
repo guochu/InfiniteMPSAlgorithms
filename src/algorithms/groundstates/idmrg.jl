@@ -33,16 +33,16 @@ function _localupdate_sweep_idmrg!(ψ, H, envs, alg_eigsolve, alg_orth)
 end
 
 """
-    find_groundstate(ψ₀::CanonicalIMPS, operator::Union{SparseIMPO,DenseIMPO},
+    find_groundstate(ψ₀::CanonicalIMPS, operator::Union{SparseIMPO,NonCanonicalIMPO},
                      alg::IDMRG, [envs]) -> (ψ, envs, info)
 
 IDMRG ground-state search（`operator` 的两种形式同
 [`find_groundstate`](@ref) 的 VUMPS 版说明：`SparseIMPO` 闭列公式求能量、
-`DenseIMPO` 周期 trace 收缩对标 MPSKit 的 `InfiniteMPO` 通道）。The third
+`NonCanonicalIMPO` 周期 trace 收缩对标 MPSKit 的 `InfiniteMPO` 通道）。The third
 return is the [`IterativeConvergenceInfo`](@ref)（`niter` 迭代轮数、`losses` =
 [初始 Galerkin 残差, 逐轮 bond-0 中心矩阵漂移...]、`converged` 收敛标志）。
 """
-function find_groundstate(ψ₀::CanonicalIMPS, operator::Union{SparseIMPO,DenseIMPO},
+function find_groundstate(ψ₀::CanonicalIMPS, operator::Union{SparseIMPO,NonCanonicalIMPO},
                           alg::IDMRG,
                           envs::Environments = DMRGCache(ψ₀, operator))
     ψ = copy(ψ₀)
@@ -181,7 +181,7 @@ function _localupdate_sweep_idmrg2!(ψ, H, envs, alg_eigsolve, alg_orth, trunc)
 end
 
 """
-    find_groundstate(ψ₀::CanonicalIMPS, operator::Union{SparseIMPO,DenseIMPO},
+    find_groundstate(ψ₀::CanonicalIMPS, operator::Union{SparseIMPO,NonCanonicalIMPO},
                      alg::IDMRG2, [envs]) -> (ψ, envs, info)
 
 Two-site IDMRG ground-state search（严格对标 MPSKit 的同名 `IDMRG2`：
@@ -192,7 +192,7 @@ L→R/R→L 两站窗口 + 双 edge 的中心移位；两站窗口取有效哈�
 [`IterativeConvergenceInfo`](@ref)（`niter` 迭代轮数、`losses` = [初始
 Galerkin 残差, 逐轮 bond-0 中心矩阵漂移...]、`converged` 收敛标志）。
 """
-function find_groundstate(ψ₀::CanonicalIMPS, operator::Union{SparseIMPO,DenseIMPO},
+function find_groundstate(ψ₀::CanonicalIMPS, operator::Union{SparseIMPO,NonCanonicalIMPO},
                           alg::IDMRG2,
                           envs::Environments = DMRGCache(ψ₀, operator))
     (length(ψ₀) ≥ 2) ||

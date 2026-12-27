@@ -2,7 +2,7 @@
 # timeevompo（W^I / W^II，SparseIMPO 方法）与 MPSKit make_time_mpo 的行为对齐测试
 #
 # 对齐标准（双轨）：算子级严格一致——(i) 包内 `distance`/`fidelity
-# (::DenseIMPO, ::DenseIMPO)`（vectorize 转移矩阵主导本征值的 infinite 语义，
+# (::NonCanonicalIMPO, ::NonCanonicalIMPO)`（vectorize 转移矩阵主导本征值的 infinite 语义，
 # 无相位/尺度自由 / 射线语义）；(ii) periodic-repr 直接差（稠密周期 trace，
 # 实测 ~1e-16）作交叉验证——periodic trace 把 Infinite MPO 当成有限环 MPO
 # 处理，概念上不完备（只能作辅助证据，不能单独作为一致判据）。不做张量

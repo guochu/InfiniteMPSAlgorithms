@@ -34,7 +34,7 @@
     ec = real(expectationvalue(ψc, H2, envsc) / 2)
     @test abs(ec - e_exact) < 2e-4
 
-    # 与稠密 DenseIMPO 的 VUMPS 能量（Schur 重建态上）一致
-    Hd = DenseIMPO(H)
+    # 与稠密 NonCanonicalIMPO 的 VUMPS 能量（Schur 重建态上）一致
+    Hd = NonCanonicalIMPO(H)
     @test length(Hd) == 1
 end

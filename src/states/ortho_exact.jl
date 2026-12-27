@@ -6,7 +6,7 @@
 # （chol_split），`tsvd(Y·X)` 给出闭合键的键谱并施加截断方案，随后一次前向
 # QR（QRpos）扫掠 + 一次反向 SVD 扫掠完成正则化——两趟有限深度扫掠即收敛，
 # 与 `states/ortho.jl` 的迭代 power-sweep（uniform_leftorth!/uniform_rightorth!）
-# 互补。入口为 `gaugefix!(ψ, As, alg::InfiniteOrthogonalize)`。
+# 互补。入口为 `canonicalize(As, alg::InfiniteOrthogonalize)`。
 
 """
     InfiniteOrthogonalize(; trunc = alg_trunc(), alg_gauge = Defaults.alg_gauge(),
@@ -125,8 +125,22 @@ function _overlap_leading_boundaries(As::AbstractVector{<:Array{T,3}};
 end
 
 """
+    _reltrunc(e, s) -> Float64
+
+`tsvd` 的截断误差换成相对口径 `‖s_弃‖₂/‖s‖₂`：`tsvd` 返回的 err 是未归一谱上的
+丢弃权重 2-范数、保留谱 `s` 未归一；除以全谱范数（保留 + 丢弃）后，与
+`truncate!` 作用在归一化 `C` 上的误差同义。零谱返回 0（对齐 InfiniteGMPS 的
+同名函数）。
+"""
+function _reltrunc(e::Real, s)
+    e == 0 && return 0.0
+    n2 = norm(s)^2 + e^2
+    return n2 > 0 ? e / sqrt(n2) : 0.0
+end
+
+"""
     mixedcanonicalize2!(x::AbstractVector{<:Array{T,3}}, alg::InfiniteOrthogonalize)
-        -> sv
+        -> (sv, err)
 
 InfiniteTEMPO `mixedcanonicalize2!`（Reference: PHYSICAL REVIEW B 78, 155117）
 的 plain-array 移植：**原地**把张量串 `x`（`(wl, s, wr)`）正则化为右正则串，
@@ -144,6 +158,11 @@ InfiniteTEMPO `mixedcanonicalize2!`（Reference: PHYSICAL REVIEW B 78, 155117）
 5. site 1 左除 `Diagonal(S)`（把 `AL·C` 形式化为 `C_left·AR`）。输出恒归一：
    N = 1 时 `x[1]` 自带 `√η` 总尺度（η = 转移矩阵每周期主导本征值），先除掉；
    N > 1 时尺度已在反向扫掠的逐站谱归一中吸收。
+
+返回 `(sv, err)`：`err` 是本次正则化里真实发生的截断的账目——闭合键 SVD 与
+反向扫掠逐站 SVD 各自的相对丢弃权重 `‖s_弃‖₂/‖s‖₂`（[`_reltrunc`](@ref)，与
+`truncate!` 在归一化 `C` 上给出的误差同口径）取最大。截断就发生在这条路径里
+（`alg.trunc`），经 [`canonicalize`](@ref) 交给调用方报告。
 
 键维上界为 `min(D, ⌊D·d⌋)` 类的可行性约束与
 [`_makefullrank!`](@ref) 无关：不可行的键 profile（`Dr > Dl·d`）下 QR 产物
@@ -163,7 +182,8 @@ function mixedcanonicalize2!(x::AbstractVector{<:Array{T,3}},
 
     Y = _chol_split(Vl, tolchol)      # (r×D),  Y'Y ≈ Vl
     X = _chol_split(Vr, tolchol)'     # (D×r'), XX' ≈ Vr
-    U, S, V, _ = tsvd(Y * X; trunc = alg.trunc)
+    U, S, V, e0 = tsvd(Y * X; trunc = alg.trunc)
+    err = _reltrunc(e0, S)            # 截断账目：闭合键 + 反向扫掠逐站 SVD 的相对丢弃权重，取最大
 
     # 前向 QR 扫掠：m = U'Y 白化 + 旋转，逐站 leftorth（QRpos）
     m = U' * Y
@@ -179,7 +199,8 @@ function mixedcanonicalize2!(x::AbstractVector{<:Array{T,3}},
     # 反向 SVD 扫掠：右正则化 + 谱归一，m = v·Diagonal(ss) 吸收进左邻
     sv = Vector{Vector{Float64}}(undef, N)
     for i in N:-1:2
-        v, ss, xj2, _ = tsvd(x[i], (1,), (2, 3); trunc = alg.trunc)
+        v, ss, xj2, e = tsvd(x[i], (1,), (2, 3); trunc = alg.trunc)
+        err = max(err, _reltrunc(e, ss))
         x[i] = xj2
         normalize!(ss)
         sv[i] = ss
@@ -200,17 +221,17 @@ function mixedcanonicalize2!(x::AbstractVector{<:Array{T,3}},
         x[1] = reshape(Diagonal(S) \ reshape(x[1], size(x[1], 1), :), size(x[1]))
     end
     sv[1] = S
-    return sv
+    return sv, Float64(err)
 end
 
 """
-    gaugefix!(ψ::CanonicalIMPS, As, alg::InfiniteOrthogonalize) -> ψ
+    canonicalize(As::NonCanonicalIMPS, alg::InfiniteOrthogonalize) -> (ψ, err)
 
 [`InfiniteOrthogonalize`](@ref) 的 `CanonicalIMPS` 入口：对张量串 `As`
-（`(wl, s, wr)`，键维逐站可不同、闭合键须方形）执行精确混合正则化并写回
-`ψ` 的四族。`mixedcanonicalize2!` 产出右正则串 `AR = x` 与逐站谱 `sv`
-（`sv[1]` = 闭合键 N 的谱）后，以 `C₀ = Diagonal(sv[1])` 经
-`gaugefix!(; order = :LR)` 装配四族——**全程无除法**（不采用
+（`(wl, s, wr)`，键维逐站可不同、闭合键须方形）执行精确混合正则化，返回
+`(CanonicalIMPS, err)`。输出态恒归一。`mixedcanonicalize2!` 产出右正则串
+`AR = x` 与逐站谱 `sv`（`sv[1]` = 闭合键 N 的谱）后，以 `C₀ = Diagonal(sv[1])`
+经 `gaugefix!(; order = :LR)` 装配四族——**全程无除法**（不采用
 `AL = C₋·AR/C′` 的右除装配，谱有接近截断阈值的奇异值时条件数失控）：
 
 - **L 趟**：QR 扫掠从 `(x, C₀)` 装配 `AL`/`C`（构造性左正交）；
@@ -222,41 +243,44 @@ end
   构造性右正交、`C` 重解到固定点，三个正则误差全部回到 `alg_gauge.tol`
   （默认 1e-13）量级——**与截断强度无关**（截断不自洽只进射线精度）。
 
+截断账目不丢：`err` 是白化路径里真实发生的截断误差
+（[`mixedcanonicalize2!`](@ref) 的逐键相对丢弃权重最大值）。截断只发生在
+`alg.trunc`，正则性不受影响（见上）。
+
 `alg_gauge` 的 `tol`/`maxiter` 与 `alg_orth` 为两趟扫掠的迭代参数。
 """
-function gaugefix!(ψ::CanonicalIMPS, As, alg::InfiniteOrthogonalize)
-    x = [copy(a) for a in As]
-    sv = mixedcanonicalize2!(x, alg)
-    copy!(ψ.AR, x)
+function canonicalize(As::NonCanonicalIMPS, alg::InfiniteOrthogonalize)
+    x = [copy(a) for a in As.As]
+    sv, err = mixedcanonicalize2!(x, alg)
+    # 四族壳：AR 写入 x（mixedcanonicalize2! 的右正则串），AL/AC/C 占位为形状
+    # 一致的空串（装配扫掠逐站覆写；构造即校验四族键一致性）
+    T = eltype(x[1])
+    N = length(x)
+    AR = PeriodicVector(x)
+    AL = PeriodicVector([similar(a) for a in AR])
+    AC = PeriodicVector([similar(a) for a in AR])
+    C = PeriodicVector([similar(AR[ℓ], size(AR[ℓ], 3), size(AR[_mod1(ℓ + 1, N)], 1))
+                        for ℓ in 1:N])
+    ψ = CanonicalIMPS{T}(AL, AR, C, AC)
     # 闭合键谱 C₀ = Diag(sv[1])（sv[i] 作用在 site i 的左键上，键 N = site 1 左键）；
     # :LR 两趟装配：L 趟 QR 装配 AL/C（输入 = mixedcanonicalize2! 的串 x），
     # R 趟 LQ 重建 AR/重解 C（修复强截断下 x[1] 的右正交性破缺，见 docstring）
-    T = scalartype(ψ)
     g = alg.alg_gauge isa DynamicTol ? alg.alg_gauge.alg : alg.alg_gauge
     gaugefix!(ψ, ψ.AR, Matrix{T}(Diagonal(sv[1])); order = :LR,
               tol = g.tol, maxiter = g.maxiter, alg_orth = alg.alg_orth)
-    return ψ
+    return ψ, err
 end
 
 """
-    gaugefix!(W::CanonicalIMPO, As, alg::InfiniteOrthogonalize) -> W
+    canonicalize(As::NonCanonicalIMPO, alg::InfiniteOrthogonalize) -> (W, err)
 
 [`InfiniteOrthogonalize`](@ref) 的 `CanonicalIMPO` 入口：`As` 为 rank-4
-`(wl, u, wr, d)` MPO 张量串（自动取 [`vectorize`](@ref) 的 MPS 视图）或
-rank-3 融合视图；在 MPS 视图 `(wl, u·d, wr)` 上正则化后经
-[`devectorize`](@ref) 写回 `W` 的四族（同 `truncate!` 的 MPO 通道）。
+`(wl, u, wr, d)` MPO 张量串；在 [`vectorize`](@ref) 的 MPS 融合视图
+`(wl, u·d, wr)` 上正则化后经 [`devectorize`](@ref) 返回
+`(CanonicalIMPO, err)` 四族（同 `truncate!` 的 MPO 通道；`err` 即 MPS 视图
+白化路径的截断账目，见 [`canonicalize`](@ref) 的 MPS 版）。
 """
-function gaugefix!(W::CanonicalIMPO, As, alg::InfiniteOrthogonalize)
-    ψ = vectorize(W)
-    Av = As isa AbstractVector{<:AbstractArray{<:Number,4}} ?
-         vectorize(collect(As)) : collect(As)
-    gaugefix!(ψ, Av, alg)
-    W4 = devectorize(ψ)
-    for ℓ in 1:length(W)
-        W.AL[ℓ] = W4.AL[ℓ]
-        W.AR[ℓ] = W4.AR[ℓ]
-        W.C[ℓ] = ψ.C[ℓ]
-        W.AC[ℓ] = W4.AC[ℓ]
-    end
-    return W
+function canonicalize(As::NonCanonicalIMPO, alg::InfiniteOrthogonalize)
+    ψ, err = canonicalize(vectorize(As), alg)
+    return devectorize(ψ), err
 end

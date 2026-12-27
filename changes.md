@@ -1,5 +1,38 @@
 # 变更记录（接口）
 
+## 2026-12-27 `DenseIMPS`/`DenseIMPO` 更名 + 转换构造器改函数 + `canonicalize` 入口
+
+- **类型更名**：`DenseIMPS` → **`NonCanonicalIMPS`**、`DenseIMPO` →
+  **`NonCanonicalIMPO`**（名字如实反映"未规范化"语义，与 `CanonicalIMPS`/
+  `CanonicalIMPO` 的对立更明确）；导出、src/test/README/docs 全部同步；
+- **转换构造器改普通函数**：`NonCanonicalIMPS(ψ::CanonicalIMPS)` 与
+  `NonCanonicalIMPO(W::CanonicalIMPO)` 两个转换构造器删除，改为
+  **`noncanonical(ψ::CanonicalIMPS)`** / **`noncanonical(W::CanonicalIMPO)`**
+  （取 `AL` 家族的 plain 副本，语义不变；导出）。张量串构造器
+  `NonCanonicalIMPS(As)`/`NonCanonicalIMPO(Ws)` 不变；
+- **精确正则化入口改名**：`gaugefix!(ψ::CanonicalIMPS, As,
+  alg::InfiniteOrthogonalize)` 与 `gaugefix!(W::CanonicalIMPO, As, alg)`
+  改为 **`canonicalize(As::NonCanonicalIMPS, alg::InfiniteOrthogonalize)`** /
+  **`canonicalize(As::NonCanonicalIMPO, alg::InfiniteOrthogonalize)`**——不再
+  写入调用方预构造的链，直接返回 `CanonicalIMPS`/`CanonicalIMPO`（算法与
+  装配流程不变；`canonicalize` 经 import 与 FMA 有限链版合并为同一函数对象、
+  按类型分派，已导出）。MPO 版的 rank-3 融合视图输入形态随签名收敛为
+  rank-4 `NonCanonicalIMPO`（MPS 视图内嵌在实现里）；
+- **内部**：`states/ortho_exact.jl` 两个入口重构；include 顺序调整——
+  `operators/infinitempo.jl` 提前到 `states/ortho_exact.jl` 之前
+  （MPO 版 `canonicalize` 签名引用 `NonCanonicalIMPO` 类型本体）；
+  `mult`/`svdguess_mult` 入口的泛型 MPO 输入按类型三分派
+  （dense 原样 / canonical 经 `noncanonical` / sparse 经构造器）；
+- **两输出（对齐 InfiniteGMPS）**：`mixedcanonicalize2!(x, alg)` 返回
+  `(sv, err)`、`canonicalize(As, alg)` 返回 `(ψ, err)`——`err` 是白化路径
+  （闭合键 SVD + 反向扫掠逐站 SVD）真实发生的截断账目：逐站相对丢弃权重
+  `‖s_弃‖₂/‖s‖₂`（`_reltrunc`，与 `truncate!` 在归一化 `C` 上的误差同口径）
+  取最大；MPO 版经 vectorize 视图透传。单输出用法一律 `first(...)`；
+- **测试/文档**：test 全部调用点同步（states/operators/algorithms/MPSKit
+  concordance 各组全绿）；README、docs/src/{library,conventions,algorithms,
+  index}.md 同步；states 组补 err 断言（满秩链 err == 0、真截断 err > 0）；
+  除返回值形态外无行为变化（旧入口的输出即 `first(canonicalize(...))`）。
+
 ## 2026-10-20 TEBD 门 unitarity 改读字段（FMA 删除导出的 `isunitary(g)`）
 
 - **背景**：FMA `43b0916` 让 `Gate` 构造器用

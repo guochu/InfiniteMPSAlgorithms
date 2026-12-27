@@ -7,7 +7,7 @@
 # （[`compression_sweeps!`](@ref)，arithmetics/envs.jl）
 # ——乘积因子 (ψ1, ψ2) 直接进入环境/局部映射收缩，融合 zip 张量
 # 从不物化）。The strict compression-free Hadamard
-# product lives in states/linalg.jl (`⊙(::DenseIMPS, ::DenseIMPS)`);
+# product lives in states/linalg.jl (`⊙(::NonCanonicalIMPS, ::NonCanonicalIMPS)`);
 # there is no `CanonicalIMPS` method — convert explicitly first.
 
 """

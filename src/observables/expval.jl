@@ -6,12 +6,12 @@
 
 Operator expectation values:
 
-- `O::DenseIMPO`: full MPO contraction, returning the total expectation over
+- `O::NonCanonicalIMPO`: full MPO contraction, returning the total expectation over
   the unit cell (e.g. `expectationvalue(ψ, H)` = total energy)。
   **注意**：这是周期 trace 的完整收缩（MPSKit `expectation_value(ψ, ::InfiniteMPO)`
   语义，恒等 MPO 给 N）；对 Hamiltonian 型 MPO 它不等于能量（多出恒等层
   bookkeeping），能量请用 `O::SparseIMPO`（闭列公式，对齐 MPSKit 的
-  `InfiniteMPOHamiltonian`），详见 [`DMRGCache`](@ref) 的 `DenseIMPO` 版说明；
+  `InfiniteMPOHamiltonian`），详见 [`DMRGCache`](@ref) 的 `NonCanonicalIMPO` 版说明；
 - `O = (i,) => A`: single-site local operator;
 - `O = ((i, i+1),) => A12`: nearest-neighbor two-site operator (`A12` is a
   `d²×d²` matrix with index order `(u1, u2; d1, d2)`);
@@ -66,7 +66,7 @@ function contract_mpo_expval(AC, GL, O, GR, ACbar = AC)
     return E[]
 end
 
-function expectationvalue(ψ::CanonicalIMPS, mpo::DenseIMPO,
+function expectationvalue(ψ::CanonicalIMPS, mpo::NonCanonicalIMPO,
                           envs::Environments = DMRGCache(ψ, mpo))
     N = length(ψ)
     E = zero(promote_type(scalartype(ψ), scalartype(mpo)))

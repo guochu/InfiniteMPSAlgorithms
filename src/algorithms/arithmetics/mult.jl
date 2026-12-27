@@ -2,7 +2,7 @@
 #
 # Goal: given (W, x), find y ≈ W·x (x an MPS: operator application; x an MPO:
 # operator composition). The strict (compression-free) constructions are the
-# typed operators `DenseIMPO * DenseIMPO` / `DenseIMPO * DenseIMPS` below;
+# typed operators `NonCanonicalIMPO * NonCanonicalIMPO` / `NonCanonicalIMPO * NonCanonicalIMPS` below;
 # this file provides the iterative (variational) versions:
 # - `VOMPS`: overlap-maximizing ALS sweeps (strictly mirrors MPSKit VOMPS,
 #   src/algorithms/approximate/vomps.jl);
@@ -44,8 +44,8 @@ Two channels share the same cache format (rank-3 environment tensors):
   `lefts[ℓ]` = `(below bond, wl1, wl2)`, `rights[ℓ]` = `(wr2, wr1, below bond)`
   (the two factor bond legs kept separate).
 
-`operator`/`above`/`W1`/`W2` 槽接受 `DenseIMPO`/`CanonicalIMPO`/
-`DenseIMPS`/`CanonicalIMPS`（[`AbstractInfiniteMPO`](@ref)/
+`operator`/`above`/`W1`/`W2` 槽接受 `NonCanonicalIMPO`/`CanonicalIMPO`/
+`NonCanonicalIMPS`/`CanonicalIMPS`（[`AbstractInfiniteMPO`](@ref)/
 [`AbstractInfiniteMPS`](@ref)——dense 类型经 `getproperty` 的 `AL`/`AR`/`AC`
 周期视图与 `C` 单位矩阵视图直接参与，存储不做任何规范转换）。
 
@@ -731,16 +731,16 @@ function _promote_scalar(::Type{T}, W::CanonicalIMPO) where {T}
     return CanonicalIMPO{T}(cast(W.AL), cast(W.C), cast(W.AR), cast(W.AC))
 end
 
-"`_promote_scalar` 的 DenseIMPO/DenseIMPS 版：按原类型逐张量提升（不转换规范
+"`_promote_scalar` 的 NonCanonicalIMPO/NonCanonicalIMPS 版：按原类型逐张量提升（不转换规范
 形态）。"
-function _promote_scalar(::Type{T}, W::DenseIMPO) where {T}
+function _promote_scalar(::Type{T}, W::NonCanonicalIMPO) where {T}
     scalartype(W) == T && return W
-    return DenseIMPO([T.(w) for w in W.Ws])
+    return NonCanonicalIMPO([T.(w) for w in W.Ws])
 end
 
-function _promote_scalar(::Type{T}, ψ::DenseIMPS) where {T}
+function _promote_scalar(::Type{T}, ψ::NonCanonicalIMPS) where {T}
     scalartype(ψ) == T && return ψ
-    return DenseIMPS([T.(a) for a in ψ.As])
+    return NonCanonicalIMPS([T.(a) for a in ψ.As])
 end
 
 "gauge_step! 的 CanonicalIMPO 版：候选 `AL` 串写入 `W.AL` 后
@@ -771,8 +771,8 @@ bond-first contractions (the fused tensors are never formed). Intermediate
 memory is O(single site) in both cases. Applying a time-evolution MPO is
 `ψ′ = first(mult(timeevompo(H, -im * dt, WII()), ψ, alg))`.
 
-- `W`/`ψ`/`W2`：`AbstractInfiniteMPO`/`AbstractInfiniteMPS`——`DenseIMPO`/
-  `CanonicalIMPO` 与 `DenseIMPS`/`CanonicalIMPS` 皆可直接输入（dense 类型经
+- `W`/`ψ`/`W2`：`AbstractInfiniteMPO`/`AbstractInfiniteMPS`——`NonCanonicalIMPO`/
+  `CanonicalIMPO` 与 `NonCanonicalIMPS`/`CanonicalIMPS` 皆可直接输入（dense 类型经
   `getproperty` 家族视图直接参与环境与局部映射，不做规范转换）；输出类型恒为
   `CanonicalIMPS`/`CanonicalIMPO`;
 - `alg.D::Int`: target bond dimension of the variational compression
@@ -846,7 +846,7 @@ re-canonicalize its output（`kwargs` 透传末端 `CanonicalIMPS` 构造器 →
 `CanonicalIMPO`（规范数据逐家族携带，混合正则性不变）。
 """
 function svdguess_mult(W, ψ::AbstractInfiniteMPS, D::Int; kwargs...)
-    Wm = W isa DenseIMPO ? W : DenseIMPO(W)
+    Wm = W isa NonCanonicalIMPO ? W : W isa CanonicalIMPO ? noncanonical(W) : NonCanonicalIMPO(W)
     return CanonicalIMPS(svdguess_mult(Wm.Ws, ψ.AL, D); kwargs...)
 end
 
@@ -870,8 +870,8 @@ function svdguess_mult(Ws::PeriodicVector{<:Array{T,4}},
 end
 
 function svdguess_mult(W, W2::AbstractInfiniteMPO, D::Int; kwargs...)
-    Wm = W isa DenseIMPO ? W : DenseIMPO(W)
-    W2m = W2 isa DenseIMPO ? W2 : DenseIMPO(W2)
+    Wm = W isa NonCanonicalIMPO ? W : W isa CanonicalIMPO ? noncanonical(W) : NonCanonicalIMPO(W)
+    W2m = W2 isa NonCanonicalIMPO ? W2 : W2 isa CanonicalIMPO ? noncanonical(W2) : NonCanonicalIMPO(W2)
     # 乘积是算符：融合 (u·d) 视图上规范化后拆回 (u, d)，原生 MPO 形态返回
     return devectorize(CanonicalIMPS(svdguess_mult(Wm.Ws, W2m.Ws, D); kwargs...))
 end

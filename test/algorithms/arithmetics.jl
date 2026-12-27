@@ -1,11 +1,11 @@
 # =====================================================================
-# 算术运算测试：严格运算（DenseIMPO * / ⊙(DenseIMPS)）+ 迭代压缩 +
+# 算术运算测试：严格运算（NonCanonicalIMPO * / ⊙(NonCanonicalIMPS)）+ 迭代压缩 +
 # mult!/compress!/hadamard! 的完全对齐
 #
-# - DenseIMPO * DenseIMPO / DenseIMPO * DenseIMPS / ⊙(DenseIMPS)：
+# - NonCanonicalIMPO * NonCanonicalIMPO / NonCanonicalIMPO * NonCanonicalIMPS / ⊙(NonCanonicalIMPS)：
 #   严格运算（不压缩、不正则化），周期 trace 表示下验证算符乘积 / 波形作用 /
 #   逐点乘积结构；
-# - copyphyims：DenseIMPS→DenseIMPO 的物理腿复制（对齐 FiniteMPSAlgorithms
+# - copyphyims：NonCanonicalIMPS→NonCanonicalIMPO 的物理腿复制（对齐 FiniteMPSAlgorithms
 #   的 copyphydims），⊙ ≡ mult(copyphyims(ψ1), ψ2)；
 # - mult! ≡ compress!（同初态+同参数：同迭代数、终态一致）；
 # - 变分压缩（D::Int）验证 VOMPS 与 IDMRG 两条算法路径收敛到同一结果；
@@ -13,24 +13,24 @@
 #   testhelpers.jl；规范变换下望远相消，是纯规范不变的波形/算符表示）。
 # =====================================================================
 
-@testset "严格运算：DenseIMPO * / ⊙(DenseIMPS)（debug 基准）" begin
+@testset "严格运算：NonCanonicalIMPO * / ⊙(NonCanonicalIMPS)（debug 基准）" begin
     T = ComplexF64
     Random.seed!(47)
     W1 = rand_denseimpo(T, [2, 2]; D = 2)
     W2 = rand_denseimpo(T, [2, 2]; D = 3)
     ψ1 = randomimps(T, [2, 2]; D = 3)
 
-    # mpo*mpo：键维 = 两键维乘积，稠密算符 = 矩阵乘积，返回原始 DenseIMPO
+    # mpo*mpo：键维 = 两键维乘积，稠密算符 = 矩阵乘积，返回原始 NonCanonicalIMPO
     P = W1 * W2
-    @test P isa DenseIMPO && length(P) == 2
+    @test P isa NonCanonicalIMPO && length(P) == 2
     @test size(P[1]) == (6, 2, 6, 2)
     @test reshape(_dense_mpo_repr(P), 4, 4) ≈
           reshape(_dense_mpo_repr(W1), 4, 4) * reshape(_dense_mpo_repr(W2), 4, 4) atol = 1e-10
 
     # mpo*mps：键维 = W 键维 × ψ 键维，波形 ∝ W·ψ（稠密算符作用在波形上），
-    # 返回原始 DenseIMPS
-    Kψ = W1 * DenseIMPS(collect(ψ1.AL))
-    @test Kψ isa DenseIMPS && length(Kψ) == 2
+    # 返回原始 NonCanonicalIMPS
+    Kψ = W1 * NonCanonicalIMPS(collect(ψ1.AL))
+    @test Kψ isa NonCanonicalIMPS && length(Kψ) == 2
     @test size(Kψ[1]) == (6, 2, 6)
     cψf = vec(_dense_mps_repr(Kψ))
     M = reshape(_dense_mpo_repr(W1), 4, 4)
@@ -39,13 +39,13 @@
     @test norm(M * dψ .- ls .* cψf) / norm(M * dψ) < 1e-10
 end
 
-@testset "⊙(DenseIMPS)：波形逐点乘积（debug 基准）" begin
+@testset "⊙(NonCanonicalIMPS)：波形逐点乘积（debug 基准）" begin
     T = ComplexF64
     Random.seed!(49)
     ψ1 = randomimps(T, [2, 2]; D = 3)
     ψ2 = randomimps(T, [2, 2]; D = 4)
-    K = DenseIMPS(collect(ψ1.AL)) ⊙ DenseIMPS(collect(ψ2.AL))
-    @test K isa DenseIMPS
+    K = NonCanonicalIMPS(collect(ψ1.AL)) ⊙ NonCanonicalIMPS(collect(ψ2.AL))
+    @test K isa NonCanonicalIMPS
     @test size(K[1]) == (12, 2, 12)   # 物理维不变，键维 = 3·4
     # 原始 zip 张量串的周期 trace 严格逐点：两条虚拟链独立 → trace 因子化
     c1 = _dense_trace(collect(ψ1.AL))
@@ -61,14 +61,14 @@ end
     I2 = identityimpo(T, [2, 2])
     # 严格乘法 = 稠密算符矩阵乘法，键维 = 两键维乘积
     P = W1 * W2
-    @test P isa DenseIMPO && bonddim(P, 1) == 6
+    @test P isa NonCanonicalIMPO && bonddim(P, 1) == 6
     @test reshape(_dense_mpo_repr(P), 4, 4) ≈
           reshape(_dense_mpo_repr(W1), 4, 4) * reshape(_dense_mpo_repr(W2), 4, 4) atol = 1e-10
     # 迭代乘法：W1·I = W1（D = 2 = 目标键维）。与目标平行即可（整体相位/尺度是
     # 输出射线规范的自由度）
     P1, _, _ = mult(W1, I2, VOMPS(D = 2))
     @test P1 isa CanonicalIMPO && bonddim(P1, 1) == 2
-    dP1 = vec(_dense_mpo_repr(DenseIMPO(P1)))
+    dP1 = vec(_dense_mpo_repr(noncanonical(P1)))
     dW1v = vec(_dense_mpo_repr(W1))
     ls1 = dot(dP1, dW1v) / dot(dP1, dP1)
     @test norm(dW1v .- ls1 .* dP1) / norm(dW1v) < 1e-8
@@ -76,12 +76,12 @@ end
     wa = rand_denseimpo(T, [2, 2]; D = 1)
     dwa = _dense_mpo_repr(wa)
     tgt = 2 .* dwa
-    s2 = DenseIMPO([cat(wa[ℓ], wa[ℓ]; dims = (1, 3)) for ℓ in 1:length(wa)])   # blockdiag(wa, wa)
+    s2 = NonCanonicalIMPO([cat(wa[ℓ], wa[ℓ]; dims = (1, 3)) for ℓ in 1:length(wa)])   # blockdiag(wa, wa)
     for alg in (VOMPS(D = 1, maxiter = 200), IDMRG(D = 1, maxiter = 200))
         Random.seed!(1)
         Pc, _, _ = mult(s2, I2, alg)
         @test bonddim(Pc, 1) == 1
-        d = _dense_mpo_repr(DenseIMPO(Pc))
+        d = _dense_mpo_repr(noncanonical(Pc))
         ls = dot(vec(d), vec(tgt)) / dot(vec(d), vec(d))
         @test norm(vec(tgt) .- ls .* vec(d)) / norm(vec(tgt)) < 1e-6
     end
@@ -97,11 +97,11 @@ end
 
 "严格施加（W * ψ 的规范代表；二参数 mult 已删除，等价表达）。构造器的
 gaugefix 幂迭代自带归一化（uniform_leftorth! 每轮 normalize!(C)）。"
-apply_exact(W, ψ) = CanonicalIMPS((W * DenseIMPS(collect(ψ.AL))).As)
+apply_exact(W, ψ) = CanonicalIMPS((W * NonCanonicalIMPS(collect(ψ.AL))).As)
 
 @testset "mult：结果类型与正则性（含 naive 兜底）" begin
     # 确认点 1：mult 的所有 MPO 输出（精确 / lazy / naive 兜底）一律
-    # CanonicalIMPO 且 ismixedcanonical，不得透出 DenseIMPO
+    # CanonicalIMPO 且 ismixedcanonical，不得透出 NonCanonicalIMPO
     T = ComplexF64
     Random.seed!(46)
     W1 = rand_denseimpo(T, [2, 2]; D = 2)
@@ -137,7 +137,7 @@ end
     ψ = CanonicalIMPS([reshape(a, 1, d, 1)])                # N = 1，键维 1
     M = [0.0 1.0; -1.0 0.0]
     W4 = reshape([M[w2, w1] / 4 for w1 in 1:2, u in 1:d, w2 in 1:2, dd in 1:d], 2, d, 2, d)
-    Wo = DenseIMPO([W4])   # Σ_{u,d} W[w,u,w′,d] = M[w′,w] ⇒ 融合转移 = 2M
+    Wo = NonCanonicalIMPO([W4])   # Σ_{u,d} W[w,u,w′,d] = M[w′,w] ⇒ 融合转移 = 2M
     # 前提固化：融合转移主本征值严格非实，eigsolve 返回复向量
     λs, _ = eigsolve(v -> vec(push_env_left(reshape(v, 1, 2, 1), ψ.AL[1], Wo[1], ψ.AL[1])),
                      ones(2), 1, :LM; ishermitian = false)
@@ -167,10 +167,10 @@ end
     c1 = _dense_mps_repr(ψ1)
     c2 = _dense_mps_repr(ψ2)
 
-    # 严格路径（DenseIMPS）：原始 zip 张量串的周期 trace 严格逐点，物理维不变、
+    # 严格路径（NonCanonicalIMPS）：原始 zip 张量串的周期 trace 严格逐点，物理维不变、
     # 键维 = 3·3（严格运算不支持 CanonicalIMPS——需要规范代表时显式转换）
-    H12 = DenseIMPS(collect(ψ1.AL)) ⊙ DenseIMPS(collect(ψ2.AL))
-    @test H12 isa DenseIMPS
+    H12 = NonCanonicalIMPS(collect(ψ1.AL)) ⊙ NonCanonicalIMPS(collect(ψ2.AL))
+    @test H12 isa NonCanonicalIMPS
     @test phydims(H12) == [2, 2]
     @test max_bonddim(H12) == 9
     dH = vec(_dense_mps_repr(H12))
@@ -195,15 +195,15 @@ end
     @test fidelity(Hid, Href) > 1 - 1e-6
 
     # 长度不同 ⇒ lcm 单胞（逐周期平铺 zip）；逐 site 物理维不匹配仍抛错
-    h23 = DenseIMPS(collect(ψ1.AL)) ⊙
-          DenseIMPS(collect(randomimps(T, [2, 2, 2]; D = 2).AL))
-    @test h23 isa DenseIMPS && length(h23) == 6        # lcm(2, 3) = 6
-    @test_throws DimensionMismatch (DenseIMPS(collect(ψ1.AL)) ⊙
-                                    DenseIMPS(collect(randomimps(T, [3, 2]; D = 3).AL)))
+    h23 = NonCanonicalIMPS(collect(ψ1.AL)) ⊙
+          NonCanonicalIMPS(collect(randomimps(T, [2, 2, 2]; D = 2).AL))
+    @test h23 isa NonCanonicalIMPS && length(h23) == 6        # lcm(2, 3) = 6
+    @test_throws DimensionMismatch (NonCanonicalIMPS(collect(ψ1.AL)) ⊙
+                                    NonCanonicalIMPS(collect(randomimps(T, [3, 2]; D = 3).AL)))
 
     # 语义注记：ψ2 = dag(ψ1) 时 c12 ∝ |c1|² 为逐点模方（非负实波形），
     # 而不是密度矩阵；密度矩阵需 u/d 双腿的 MPO 表示（另一类构造）
-    Habs = DenseIMPS(collect(ψ1.AL)) ⊙ DenseIMPS(collect(dag(ψ1).AL))
+    Habs = NonCanonicalIMPS(collect(ψ1.AL)) ⊙ NonCanonicalIMPS(collect(dag(ψ1).AL))
     dHabs = vec(_dense_mps_repr(Habs))
     tgtabs = vec(abs2.(c1))
     lsabs = real(dot(dHabs, tgtabs)) / real(dot(dHabs, dHabs))
@@ -392,7 +392,7 @@ end
 
 @testset "mult! ≡ compress!（完全对齐：同初态+同参数 → 同迭代数、终态一致）" begin
     # 语义对齐：mult!(out, W, ψ, alg)（compute-on-the-fly 通道）与
-    # compress!(out, W*DenseIMPS / W*W2, alg)（naive 乘积压缩通道）优化的是
+    # compress!(out, W*NonCanonicalIMPS / W*W2, alg)（naive 乘积压缩通道）优化的是
     # 同一目标射线——同初态+同算法参数下迭代数与解（ray 意义）逐一相等。
     # （实现注记：compress 的 mpo 目标视图取 CanonicalIMPO 的 **AL 家族**——
     #   其周期 trace 才是算符串 wavefunction；AC 家族携带 C 加权，会定义另
@@ -404,7 +404,7 @@ end
     W2 = rand_denseimpo(T, [2, 2]; D = 2)
     Wraw = W * W2
     D0 = 3
-    ψraw = W * DenseIMPS(collect(ψ.AL))
+    ψraw = W * NonCanonicalIMPS(collect(ψ.AL))
     for alg in (VOMPS(D = D0, tol = 1e-12, maxiter = 300),
                 IDMRG(D = D0, tol = 1e-12, maxiter = 300),
                 IDMRG2(trunc = truncdim(D0), tol = 1e-12, maxiter = 300))
@@ -448,7 +448,7 @@ end
     Random.seed!(52)
     ψ1 = randomimps(T, [2, 2]; D = 3)
     ψ2 = randomimps(T, [2, 2]; D = 4)
-    hd = DenseIMPS(collect(ψ1.AL)) ⊙ DenseIMPS(collect(ψ2.AL))
+    hd = NonCanonicalIMPS(collect(ψ1.AL)) ⊙ NonCanonicalIMPS(collect(ψ2.AL))
     D0 = 6
     for alg in (VOMPS(D = D0, tol = 1e-12, maxiter = 300),
                 IDMRG(D = D0, tol = 1e-12, maxiter = 300),
@@ -474,11 +474,11 @@ end
     Random.seed!(51)
     ψ1 = randomimps(T, [2, 2]; D = 3)
     ψ2 = randomimps(T, [2, 2]; D = 4)
-    W1 = copyphyims(DenseIMPS(collect(ψ1.AL)))
+    W1 = copyphyims(NonCanonicalIMPS(collect(ψ1.AL)))
 
-    # 严格层面：copyphyims(ψ1) * ψ2 与 ⊙(DenseIMPS) 波形一致
-    hd = DenseIMPS(collect(ψ1.AL)) ⊙ DenseIMPS(collect(ψ2.AL))
-    mp = W1 * DenseIMPS(collect(ψ2.AL))
+    # 严格层面：copyphyims(ψ1) * ψ2 与 ⊙(NonCanonicalIMPS) 波形一致
+    hd = NonCanonicalIMPS(collect(ψ1.AL)) ⊙ NonCanonicalIMPS(collect(ψ2.AL))
+    mp = W1 * NonCanonicalIMPS(collect(ψ2.AL))
     @test _dense_trace(collect(hd)) ≈ _dense_trace(collect(mp)) atol = 1e-10
 
     # 变分层面（mult! ≡ hadamard!，同初态+同参数 → 同迭代数、终态一致）：
@@ -507,10 +507,10 @@ end
     Random.seed!(55)
     ψraw = [randn(T, 4, 2, 4), randn(T, 4, 2, 4)]
     ψc = CanonicalIMPS(ψraw)
-    ψd = DenseIMPS(collect(ψc.AR))             # 同射线的 dense 表示
+    ψd = NonCanonicalIMPS(collect(ψc.AR))             # 同射线的 dense 表示
     ψ2raw = [randn(T, 3, 2, 3), randn(T, 3, 2, 3)]
     ψ2c = CanonicalIMPS(ψ2raw)
-    ψ2d = DenseIMPS(collect(ψ2c.AR))
+    ψ2d = NonCanonicalIMPS(collect(ψ2c.AR))
     Wd = rand_denseimpo(T, [2, 2]; D = 3)
     Wc = CanonicalIMPO(collect(Wd.Ws))
     W2d = rand_denseimpo(T, [2, 2]; D = 2)
@@ -569,7 +569,7 @@ end
 
     # mult!（mpo·mps）：严格目标键维 4，D = 4 精确（VOMPS/IDMRG 双引擎）；
     # 严格代数不接受混合 eltype，参考侧把 W 提升为复
-    Wc = DenseIMPO([ComplexF64.(w) for w in W.Ws])
+    Wc = NonCanonicalIMPO([ComplexF64.(w) for w in W.Ws])
     yexact = apply_exact(Wc, ψc)
     for alg in (VOMPS(D = 4, tol = 1e-12, maxiter = 200),
                 IDMRG(D = 4, tol = 1e-12, maxiter = 200))
@@ -585,8 +585,8 @@ end
     z1, envsz, _ = mult!(m0, W, W2, VOMPS(D = 4, tol = 1e-12, maxiter = 200))
     @test z1 === envsz.bra && z1 isa CanonicalIMPO && scalartype(z1) == T
     @test eltype(m0.AL[1]) == Float64
-    dz = vec(_dense_mpo_repr(DenseIMPO(z1)))
-    W2c = DenseIMPO([ComplexF64.(w) for w in W2.Ws])
+    dz = vec(_dense_mpo_repr(noncanonical(z1)))
+    W2c = NonCanonicalIMPO([ComplexF64.(w) for w in W2.Ws])
     dref = vec(_dense_mpo_repr(Wc * W2c))
     ls = dot(dref, dz) / dot(dref, dref)
     @test norm(dz .- ls .* dref) / norm(dref) < 1e-8
@@ -603,9 +603,9 @@ end
     y3, envs3, _ = hadamard!(out3, ψr, ψc, VOMPS(D = 4, tol = 1e-12, maxiter = 200))
     @test y3 === envs3.bra && scalartype(y3) == T
     @test eltype(out3.AL[1]) == Float64
-    hexact = DenseIMPS([ComplexF64.(a) for a in collect(ψr.AL)]) ⊙
-             DenseIMPS(collect(ψc.AL))
-    @test fidelity(DenseIMPS(y3), hexact) > 1 - 1e-8
+    hexact = NonCanonicalIMPS([ComplexF64.(a) for a in collect(ψr.AL)]) ⊙
+             NonCanonicalIMPS(collect(ψc.AL))
+    @test fidelity(noncanonical(y3), hexact) > 1 - 1e-8
 end
 
 @testset "forcereal：实输入的环境实数域投影（alg_environments 开关）" begin

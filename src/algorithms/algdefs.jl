@@ -11,7 +11,7 @@ Vanderstraeten et al.; mirrors MPSKit's `VUMPS`). `D` (Int, default
 `Defaults.D`) is the bond dimension: `find_groundstate(operator, alg)`
 generates a random initial state with `bonddim = D`; when an initial state
 `ψ₀` is passed explicitly, `alg.D` is ignored and `ψ₀`'s bond profile is used.
-`operator` 必须是 `SparseIMPO`（哈密顿量 Schur 形式）——`DenseIMPO` 的周期 trace
+`operator` 必须是 `SparseIMPO`（哈密顿量 Schur 形式）——`NonCanonicalIMPO` 的周期 trace
 期望不是能量，会被拒绝。
 
 Each iteration (MPSKit template):
@@ -128,9 +128,9 @@ with MPSKit). The driver functions (`mult`, `compress`,
 `alg.trunc` 提取）; the in-place drivers
 (`mult!`, `compress!`, `hadamard!`) take it from the provided initial guess
 `out` and ignore `alg.D`. The strict compression-free constructions live as
-the typed operators `Base.:*(::DenseIMPO, ::DenseIMPO)` /
-`Base.:*(::DenseIMPO, ::DenseIMPS)` and
-`⊙(::DenseIMPS, ::DenseIMPS)` (see `states/linalg.jl` and
+the typed operators `Base.:*(::NonCanonicalIMPO, ::NonCanonicalIMPO)` /
+`Base.:*(::NonCanonicalIMPO, ::NonCanonicalIMPS)` and
+`⊙(::NonCanonicalIMPS, ::NonCanonicalIMPS)` (see `states/linalg.jl` and
 `operators/linalg.jl`).
 
 `alg_gauge`/`alg_environments`（动态容差规范固定 / 环境重解，MPSKit

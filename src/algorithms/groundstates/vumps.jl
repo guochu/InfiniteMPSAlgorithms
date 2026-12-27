@@ -32,7 +32,7 @@ function gauge_step!(ψ::CanonicalIMPS, ALs::Vector, C₀; tol::Real, maxiter::I
 end
 
 """
-    find_groundstate(ψ₀::CanonicalIMPS, operator::Union{SparseIMPO,DenseIMPO},
+    find_groundstate(ψ₀::CanonicalIMPS, operator::Union{SparseIMPO,NonCanonicalIMPO},
                      alg::VUMPS, [envs]; which = :SR) -> (ψ, envs, info)
 
 VUMPS ground-state search. `operator` 两种形式皆可（对标 MPSKit 的
@@ -40,15 +40,15 @@ VUMPS 同时接受 `InfiniteMPOHamiltonian`/`InfiniteMPO`）：
 
 - `SparseIMPO`（哈密顿量的 Schur 形式）：闭列公式 + 非齐次线性解的环境——
   **能量泛函的正确收缩，求能量用它**；
-- `DenseIMPO`：周期 trace 完整收缩（转移矩阵主本征向量环境，MPSKit
+- `NonCanonicalIMPO`：周期 trace 完整收缩（转移矩阵主本征向量环境，MPSKit
   `InfiniteMPO` 通道的对标实现）——Hamiltonian 型 MPO 的该期望含恒等层
-  bookkeeping，不是真实能量（见 [`DMRGCache`](@ref) 的 `DenseIMPO` 版说明；
+  bookkeeping，不是真实能量（见 [`DMRGCache`](@ref) 的 `NonCanonicalIMPO` 版说明；
   与 MPSKit `expectation_value(ψ, ::InfiniteMPO)` 逐位同约定）。
 
 The third return is the [`IterativeConvergenceInfo`](@ref)（`niter` 迭代轮数、
 `losses` = [初始 Galerkin 残差, 逐轮 Galerkin 残差...]、`converged` 收敛标志）。
 """
-function find_groundstate(ψ₀::CanonicalIMPS, operator::Union{SparseIMPO,DenseIMPO},
+function find_groundstate(ψ₀::CanonicalIMPS, operator::Union{SparseIMPO,NonCanonicalIMPO},
                           alg::VUMPS,
                           envs::Environments = DMRGCache(ψ₀, operator);
                           which::Symbol = :SR)
@@ -86,14 +86,14 @@ function find_groundstate(ψ₀::CanonicalIMPS, operator::Union{SparseIMPO,Dense
 end
 
 """
-    find_groundstate(operator::Union{SparseIMPO,DenseIMPO},
+    find_groundstate(operator::Union{SparseIMPO,NonCanonicalIMPO},
                      alg::Union{VUMPS,IDMRG}, [envs]) -> (ψ, envs, info)
 
 Convenience method without an explicit initial state: `ψ₀` is generated
 randomly (`randomimps`) with bond dimension `alg.D`, taking the physical
 dimensions and scalar type from `operator`.
 """
-function find_groundstate(operator::Union{SparseIMPO,DenseIMPO},
+function find_groundstate(operator::Union{SparseIMPO,NonCanonicalIMPO},
                           alg::Union{VUMPS,IDMRG},
                           envs::Union{Nothing,Environments} = nothing)
     ψ₀ = randomimps(scalartype(operator), phydims(operator); D = alg.D)

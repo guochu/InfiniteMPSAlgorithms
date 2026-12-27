@@ -5,16 +5,16 @@
 # `tol = 0` 强制两包恰好跑 k 轮（k = 1, 2, 5）。此时两包的态都离基态很远——
 # 若在前几轮迭代上行为就一致，才是「行为一致」的最强证据：任何算法语义差异
 # （局部映射、环境约定、规范恢复的可分派差异）都会在第一轮就体现为远超
-# round-off 的偏差。实测（TFIM/Heisenberg/DenseIMPO 通道，k = 1, 2, 5）：
+# round-off 的偏差。实测（TFIM/Heisenberg/NonCanonicalIMPO 通道，k = 1, 2, 5）：
 # - VUMPS：能量差 ~1e-14、态 ray 残差 ~1e-12（严格一致，round-off 量级）；
 #   态一致判据双轨：periodic-repr 射线残差（辅助）+ 包内 fidelity
 #   （转移矩阵主导本征值的 infinite 语义，主判）；
 # - IDMRG：能量差 ≤ 8e-5、态残差 ≤ 4e-3（Gauss–Seidel 顺序扫描 + 中间规范
 #   约定的实现差异，随 k 收敛：两者收敛到同一不动点）；
-# - DenseIMPO（InfiniteMPO 通道）：能量差 ≤ 6e-6（实测 ~3e-6 量级、逐运行
+# - NonCanonicalIMPO（InfiniteMPO 通道）：能量差 ≤ 6e-6（实测 ~3e-6 量级、逐运行
 #   浮动——恒等层 bookkeeping 使环境（近似）简并、态路径对舍入敏感）；态**不**
 #   比对——环境取向不由归一化唯一
-#   确定（DMRGCache 的 DenseIMPO 版说明），两包的态路径不可复现，但能量对
+#   确定（DMRGCache 的 NonCanonicalIMPO 版说明），两包的态路径不可复现，但能量对
 #   环境的物理等价类不敏感。
 # =====================================================================
 
@@ -30,11 +30,11 @@ end
 "两包态的包内 fidelity（转移矩阵主导本征值的 infinite 射线语义，主判；
 地板为 eigsolve 相对误差 ~1e-12 量级）。"
 _state_fidelity(ψ_our::CanonicalIMPS, ψ_mk) =
-    fidelity(DenseIMPS(ψ_our), DenseIMPS(from_mpskit(ψ_mk)))
+    fidelity(noncanonical(ψ_our), noncanonical(from_mpskit(ψ_mk)))
 
 "同初态、固定迭代数（`tol = 0` ⇒ 恰好 k 轮）的 VUMPS/IDMRG 行为一致性：
 k 轮后的能量（与态）一致。容差按通道与算法的实测偏差量级给定。
-`alg_eigsolve`（可空）转发给本包侧 VUMPS/IDMRG——DenseIMPO 通道的投影有效
+`alg_eigsolve`（可空）转发给本包侧 VUMPS/IDMRG——NonCanonicalIMPO 通道的投影有效
 哈密顿量因恒等层环境简并非严格厄米，传 Arnoldi 以免 Lanczos 逐 Krylov 步
 刷「might not be hermitian」告警。"
 function compare_groundstate_k(H_our, H_mk, ψ0, D; ks = (1, 2, 5),
@@ -97,18 +97,18 @@ end
                               ψ_heis, 12)
     end
 
-    # ---- DenseIMPO 哈密顿量通道（MPSKit 的 InfiniteMPO 通道） ----
+    # ---- NonCanonicalIMPO 哈密顿量通道（MPSKit 的 InfiniteMPO 通道） ----
     # 同一 TFIM 哈密顿量的稠密形式（Schur 稠密化，含恒等层 bookkeeping）：能量
-    # 一致；态因环境简并不比对（见文件头说明与 DMRGCache 的 DenseIMPO 版说明）
+    # 一致；态因环境简并不比对（见文件头说明与 DMRGCache 的 NonCanonicalIMPO 版说明）
     Random.seed!(1234)
     ψ_dense = CanonicalIMPS([randn(T, 8, d, 8)])
-    @testset "DenseIMPO（InfiniteMPO 通道）" begin
+    @testset "NonCanonicalIMPO（InfiniteMPO 通道）" begin
         # 投影有效哈密顿量非严格厄米（恒等层 bookkeeping）⇒ 本包侧局部求解显式
         # 用 Arnoldi；MPSKit 侧保持其默认（行为不比对，只比能量）。容差按实测
         # 偏差量级校准：k 轮固定迭代的能量差在 ~3e-6 附近逐运行浮动（环境简并
         # 使态路径对舍入敏感），3e-6 阈值会被压线越线，放宽到 6e-6
-        compare_groundstate_k(DenseIMPO(tfim_hamiltonian(J = 1.0, h = 1.0, T = T)),
-                              to_mpskit(DenseIMPO(tfim_hamiltonian(J = 1.0, h = 1.0, T = T))),
+        compare_groundstate_k(NonCanonicalIMPO(tfim_hamiltonian(J = 1.0, h = 1.0, T = T)),
+                              to_mpskit(NonCanonicalIMPO(tfim_hamiltonian(J = 1.0, h = 1.0, T = T))),
                               ψ_dense, 8; e_tol_v = 6e-6, e_tol_i = 6e-6,
                               compare_state = false,
                               alg_eigsolve = Defaults.alg_eigsolve(; ishermitian = false))

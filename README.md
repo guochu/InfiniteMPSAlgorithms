@@ -85,7 +85,7 @@ mult!(out, W, ψ, VOMPS(D = 4))             # in-place: D taken from `out` (alg.
 ```
 
 The strict (compression-free) constructions are the typed operators
-`W1 * W2` / `W * ψ` / `hadamard(ψ1, ψ2)` on the raw `DenseIMPO`/`DenseIMPS`
+`W1 * W2` / `W * ψ` / `hadamard(ψ1, ψ2)` on the raw `NonCanonicalIMPO`/`NonCanonicalIMPS`
 containers (no canonicalization; `CanonicalIMPS`/`CanonicalIMPO` inputs are
 not accepted — convert explicitly first), plus the two-argument canonical
 form `mult(W, ψ)`（mpo·mpo 组合的规范代表即 `CanonicalIMPO(W1 * W2)`）.
@@ -126,7 +126,7 @@ states, same parameters).
 | MPSKit | InfiniteMPSAlgorithms | remark |
 |---|---|---|
 | `InfiniteMPS` | `CanonicalIMPS` | mixed-canonical storage (`AL`/`AR`/`C`/`AC`), same layout |
-| `InfiniteMPO` | `DenseIMPO` | dense MPO; bond indices in slots 1/3 (TEMPO order) |
+| `InfiniteMPO` | `NonCanonicalIMPO` | dense MPO; bond indices in slots 1/3 (TEMPO order) |
 | `MPOHamiltonian` | `SparseIMPO` | Jordan/Schur block-form Hamiltonian MPO |
 | `JordanMPOTensor` | `SchurMPOTensor` | renamed (upper-triangular block tensor) |
 | `expectation_value` | `expectationvalue` | |
@@ -149,10 +149,16 @@ in the `Defaults` submodule: `using InfiniteMPSAlgorithms.Defaults`.
   `compress` / `compress!` (standalone bond reduction, MPO included), `hadamard` /
   `hadamard!` (elementwise product).
 - **Strict algebra operators** (compression-free, mirroring MPSKit's naive
-  `*`): `DenseIMPO * DenseIMPO`, `DenseIMPO * DenseIMPS`,
-  `hadamard(::DenseIMPS, ::DenseIMPS)` on the raw `DenseIMPS`/`DenseIMPO`
+  `*`): `NonCanonicalIMPO * NonCanonicalIMPO`, `NonCanonicalIMPO * NonCanonicalIMPS`,
+  `hadamard(::NonCanonicalIMPS, ::NonCanonicalIMPS)` on the raw `NonCanonicalIMPS`/`NonCanonicalIMPO`
   containers, plus `exact_add`; deterministic initial guesses
   `svdguess_mult` / `svdguess_hadamard` / `svdguess_compress`.
+- **Exact mixed canonicalization & conversions**: `canonicalize(As,
+  InfiniteOrthogonalize())` (single-sweep exact gauge fixing via
+  boundary-eigenpair whitening + QR/LQ sweeps, Ref. PRB 78, 155117; MPS and
+  MPO channels) returning `(ψ, err)` — the whitening-path truncation account
+  (max relative discarded weight); plain representative of a canonical chain
+  via `noncanonical(ψ::CanonicalIMPS)` / `noncanonical(W::CanonicalIMPO)`.
 - **TEBD quantum gates** on infinite MPS: `apply!`, `swap!`, the unified
   `Gate` gate type + its `g.isunitary` flag (Hastings update, aligned with
   TEMPO/GTEMPO; single-site and two-site gates — FMA's N ≥ 3 block sweep is

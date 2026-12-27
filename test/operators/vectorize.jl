@@ -53,13 +53,13 @@
     @testset "vectorize ⇄ devectorize（Dense 路径：纯融合、不规范化）" begin
         # 局域方算符但 r 逐站不同；Dense 路径不做任何规范化
         Ws = [randn(T, 3, 2, 3, 2), randn(T, 3, 3, 3, 3)]
-        W = DenseIMPO(Ws)
+        W = NonCanonicalIMPO(Ws)
         ψ = vectorize(W)
-        @test ψ isa DenseIMPS
+        @test ψ isa NonCanonicalIMPS
         @test phydims(ψ) == [4, 9]
         @test collect(ψ.As) == vectorize(Ws)        # 纯融合视图（逐位）
         W2 = devectorize(ψ)
-        @test W2 isa DenseIMPO
+        @test W2 isa NonCanonicalIMPO
         @test collect(W2.Ws) == Ws                  # 精确往返
     end
 
@@ -69,24 +69,24 @@
         Wm = W4[1, :, 1, :]                          # d×d 算符矩阵
         X = randn(T, d, d)
         vX = reshape(X, :)                           # f = u + d(d-1)（列主序）
-        𝓦L = superoperator(DenseIMPO([W4]); side = :left)[1]
+        𝓦L = superoperator(NonCanonicalIMPO([W4]); side = :left)[1]
         vout = reshape(𝓦L, d * d, d * d) * vX
         @test reshape(vout, d, d) ≈ Wm * X           # :left ⇒ vec(W·X)
-        𝓦R = superoperator(DenseIMPO([W4]); side = :right)[1]
+        𝓦R = superoperator(NonCanonicalIMPO([W4]); side = :right)[1]
         vout2 = reshape(𝓦R, d * d, d * d) * vX
         @test reshape(vout2, d, d) ≈ X * Wm          # :right ⇒ vec(X·W)
-        @test_throws ArgumentError superoperator(DenseIMPO([W4]); side = :bogus)
-        # 非方算符拒绝（DenseIMPO 构造即报物理维不匹配）
-        @test_throws DimensionMismatch DenseIMPO([randn(T, 1, 2, 1, 3)])
+        @test_throws ArgumentError superoperator(NonCanonicalIMPO([W4]); side = :bogus)
+        # 非方算符拒绝（NonCanonicalIMPO 构造即报物理维不匹配）
+        @test_throws DimensionMismatch NonCanonicalIMPO([randn(T, 1, 2, 1, 3)])
     end
 
     @testset "mpo1·mpo2 的两条 mpo·mps 路径" begin
-        W1 = DenseIMPO([randn(T, 3, 2, 3, 2), randn(T, 3, 2, 3, 2)])
-        W2 = DenseIMPO([randn(T, 3, 2, 3, 2), randn(T, 3, 2, 3, 2)])
+        W1 = NonCanonicalIMPO([randn(T, 3, 2, 3, 2), randn(T, 3, 2, 3, 2)])
+        W2 = NonCanonicalIMPO([randn(T, 3, 2, 3, 2), randn(T, 3, 2, 3, 2)])
         P = collect((W1 * W2).Ws)                    # 严格 MPO 乘积（参考）
         ψref = vectorize(CanonicalIMPO(P))
         # 严格施加（W * ψ 的规范代表；二参数 mult 已删除，等价表达）
-        apply_exact(W, ψ) = CanonicalIMPS((W * DenseIMPS(collect(ψ.AL))).As)
+        apply_exact(W, ψ) = CanonicalIMPS((W * NonCanonicalIMPS(collect(ψ.AL))).As)
         # a) 𝓦_L(W1) 作用在 vec(W2)
         ψa = apply_exact(superoperator(W1; side = :left),
                          vectorize(CanonicalIMPO(W2)))
@@ -101,24 +101,24 @@
     end
 
     @testset "superoperator / transpose（双通道乘积）" begin
-        W = DenseIMPO([randn(T, 3, 2, 3, 2), randn(T, 3, 2, 3, 2)])
+        W = NonCanonicalIMPO([randn(T, 3, 2, 3, 2), randn(T, 3, 2, 3, 2)])
         I2m = identityimpo(T, [2, 2])
         # 双通道乘积与单参 superoperator 表达逐位一致
         @test superoperator(W; side = :left).Ws == superoperator(W, I2m).Ws
         @test superoperator(W; side = :right).Ws == superoperator(I2m, transpose(W)).Ws
         # transpose：逐 site 矩阵级 + 往返
         X4 = randn(T, 1, 2, 1, 2)
-        @test collect(transpose(DenseIMPO([X4]))[1])[1, :, 1, :] == transpose(X4[1, :, 1, :])
+        @test collect(transpose(NonCanonicalIMPO([X4]))[1])[1, :, 1, :] == transpose(X4[1, :, 1, :])
         @test transpose(transpose(W)).Ws == W.Ws
         # 单点矩阵级（a 腿快 ⇒ 矩阵级 = Base.kron(B, A)）
         Y4 = randn(T, 1, 2, 1, 2)
-        K = superoperator(DenseIMPO([X4]), DenseIMPO([Y4]))
+        K = superoperator(NonCanonicalIMPO([X4]), NonCanonicalIMPO([Y4]))
         @test reshape(collect(K[1]), 4, 4) == kron(Y4[1, :, 1, :], X4[1, :, 1, :])
         # 多 site：物理维相乘、键维相乘
         K2 = superoperator(W, W)
         @test phydims(K2) == [4, 4]
         @test [bonddim(K2, ℓ) for ℓ in 1:2] == [9, 9]
         # 单胞长度不一致报错
-        @test_throws DimensionMismatch superoperator(W, DenseIMPO([randn(T, 1, 2, 1, 2)]))
+        @test_throws DimensionMismatch superoperator(W, NonCanonicalIMPO([randn(T, 1, 2, 1, 2)]))
     end
 end

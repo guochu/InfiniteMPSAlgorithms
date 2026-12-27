@@ -170,7 +170,7 @@ _c_drift(C1::AbstractMatrix, C2::AbstractMatrix) =
 "链在键 ℓ 的中心矩阵（Canonical 链的 `AC = AL·C` / `AC = C·AR` 分解用）；
 Dense 链的 AC ≡ AL/AR 纯视图（同一数据、无 C 分解）返回 `nothing`。"
 _bondC(chain::Union{CanonicalIMPS,CanonicalIMPO}, ℓ::Int) = chain.C[ℓ]
-_bondC(::Union{DenseIMPS,DenseIMPO}, ℓ::Int) = nothing
+_bondC(::Union{NonCanonicalIMPS,NonCanonicalIMPO}, ℓ::Int) = nothing
 
 "`_bondCT(C)`：右环境侧键权重折叠的转置包装——AR 左键 = C 的**列**基
 （C 行 = AL 右键），`_fold_bond` 消费被折腿对 C 的行，故折 S0/GR 侧的

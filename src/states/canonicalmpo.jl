@@ -191,7 +191,7 @@ end
 
 """
     vectorize(W::CanonicalIMPO) -> CanonicalIMPS
-    vectorize(W::Union{DenseIMPO,SparseIMPO}) -> DenseIMPS
+    vectorize(W::Union{NonCanonicalIMPO,SparseIMPO}) -> NonCanonicalIMPS
 
 Vectorize an MPO into an MPS on the doubled (bra ⊗ ket) space: the two
 physical legs of every tensor are fused into one composite index
@@ -203,9 +203,9 @@ vectorization of the operator matrix). The `CanonicalIMPO` method carries the
 mixed-canonical gauge families (including `C`) over verbatim — a pure
 reshape, so the conversion is exact and `dot(vectorize(A), vectorize(B))` is
 the Hilbert–Schmidt inner product of the operators. The
-`DenseIMPO`/`SparseIMPO` method is the uncanonicalized counterpart: a pure
+`NonCanonicalIMPO`/`SparseIMPO` method is the uncanonicalized counterpart: a pure
 fused view of the raw tensors with no canonicalization (mirror of the
-`DenseIMPS`/`CanonicalIMPS` split).
+`NonCanonicalIMPS`/`CanonicalIMPS` split).
 """
 function vectorize(W::CanonicalIMPO)
     return CanonicalIMPS(PeriodicVector(vectorize(collect(W.AL))),
@@ -213,11 +213,11 @@ function vectorize(W::CanonicalIMPO)
                          PeriodicVector(vectorize(collect(W.AR))),
                          PeriodicVector(vectorize(collect(W.AC))))
 end
-# DenseIMPO/SparseIMPO/DenseIMPS 方法（纯融合视图、互逆转换）见 operators/linalg.jl
+# NonCanonicalIMPO/SparseIMPO/NonCanonicalIMPS 方法（纯融合视图、互逆转换）见 operators/linalg.jl
 
 """
     devectorize(ψ::CanonicalIMPS) -> CanonicalIMPO
-    devectorize(ψ::DenseIMPS) -> DenseIMPO
+    devectorize(ψ::NonCanonicalIMPS) -> NonCanonicalIMPO
 
 Inverse of [`vectorize`](@ref): split the fused physical index `f` of every
 site tensor back into the bra/ket pair `(u, d)`. By the package convention the
@@ -283,7 +283,7 @@ function gaugefix!(W::CanonicalIMPO, A, C₀ = W.C[end]; order = :LR, kwargs...)
     ψ = vectorize(W)
     # A: rank-4 MPO 张量 → 融合视图；rank-3 视图直接使用
     Av = A isa AbstractVector{<:AbstractArray{<:Number,4}} ?
-         vectorize(DenseIMPO(collect(A))).As : collect(A)
+         vectorize(NonCanonicalIMPO(collect(A))).As : collect(A)
     gaugefix!(ψ, Av, C₀; order = order, kwargs...)
     # 写回 rank-4 家族
     W4 = devectorize(ψ)

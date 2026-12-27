@@ -29,7 +29,7 @@ prodimps
 ## Operators
 
 ```@docs
-DenseIMPO
+NonCanonicalIMPO
 SparseIMPO
 SchurMPOTensor
 identityimpo
@@ -44,9 +44,12 @@ superoperator
 ```@docs
 gaugefix!
 regauge!
+canonicalize
+noncanonical
 LeftCanonical
 RightCanonical
 MixedCanonical
+InfiniteOrthogonalize
 TransferMatrix
 push_env_left
 push_env_right
@@ -101,16 +104,16 @@ svdguess_mult
 svdguess_hadamard
 svdguess_compress
 changebond!
-DenseIMPS
+NonCanonicalIMPS
 copyphyims
 ```
 
 ## Strict algebra operators
 
 ```@docs
-Base.:*(::DenseIMPO, ::DenseIMPO)
-Base.:*(::DenseIMPO, ::DenseIMPS)
-hadamard(::DenseIMPS, ::DenseIMPS)
+Base.:*(::NonCanonicalIMPO, ::NonCanonicalIMPO)
+Base.:*(::NonCanonicalIMPO, ::NonCanonicalIMPS)
+hadamard(::NonCanonicalIMPS, ::NonCanonicalIMPS)
 ```
 
 ## TEBD gates

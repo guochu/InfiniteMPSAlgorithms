@@ -127,13 +127,13 @@ compress(x, alg::CompressionAlgorithm) -> y
   the target bond dimension is taken from the bond profile of
   `out`, and `alg.D`/`alg.trunc` is ignored.
 - The strict (compression-free) constructions are the typed operators
-  `Base.:*(::DenseIMPO, ::DenseIMPO)` / `Base.:*(::DenseIMPO, ::DenseIMPS)` /
-  `hadamard(::DenseIMPS, ::DenseIMPS)` (see `states/linalg.jl` and
+  `Base.:*(::NonCanonicalIMPO, ::NonCanonicalIMPO)` / `Base.:*(::NonCanonicalIMPO, ::NonCanonicalIMPS)` /
+  `hadamard(::NonCanonicalIMPS, ::NonCanonicalIMPS)` (see `states/linalg.jl` and
   `operators/linalg.jl`) plus the two-argument canonical form `mult(W, ψ)`
   （mpo·mpo 组合的规范代表即 `CanonicalIMPO(W1 * W2)`）; the strict operators
   do not accept `CanonicalIMPS`/`CanonicalIMPO` (convert explicitly first).
 - The debug twins `naive_mult` / `naive_hadamard` were removed: the strict
-  typed operators (`Base.:*` / `hadamard` on `DenseIMPO`/`DenseIMPS`) followed
+  typed operators (`Base.:*` / `hadamard` on `NonCanonicalIMPO`/`NonCanonicalIMPS`) followed
   by `compress` / `compress!` express the same pipeline.
 - All three engines share the same variational fixed point; convergence is
   judged by the Galerkin residual (`VOMPS`) or the bond-0 center-matrix drift
@@ -165,7 +165,7 @@ itself——实时演化 `δ = -im·t`（`exp(-i·H·t)`）、虚时冷却 `δ =
 `InfiniteMPSAlgorithms.isidentitylevel` etc.; per-side level counts
 `space_l` / `space_r`), used by the Hamiltonian
 environments (per-level solves) and the time-evolution MPO construction.
-Densify with `DenseIMPO(W)`; inspect per-level dense tensors with
+Densify with `NonCanonicalIMPO(W)`; inspect per-level dense tensors with
 `tompotensor`.
 
 ## Observables
@@ -193,14 +193,14 @@ fermi_hubbard(; t, U, μ, T)
 ```
 
 Each model builder returns a ready-to-use Schur `SparseIMPO`; the `tfim`
-family also returns the dense `DenseIMPO`, the `bulk` SchurMPOTensor, and
+family also returns the dense `NonCanonicalIMPO`, the `bulk` SchurMPOTensor, and
 the `hamiltonian` in one named tuple.
 
 ## Environment caches
 
 - `DMRGCache(ψ, H)` — Hamiltonian-channel environments for the ground-state
   and TDVP drivers (Schur per-level solves for `SparseIMPO`, transfer-matrix
-  dominant eigenvectors for `DenseIMPO`).
+  dominant eigenvectors for `NonCanonicalIMPO`).
 - `MultCache(below, operator, above)` / `OverlapCache(below, above)` — the
   ternary application/overlap channels of the algebra engines.
 - `recalculate!(envs, ψ, H; kwargs...)` recomputes environments with warm

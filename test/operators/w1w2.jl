@@ -8,7 +8,7 @@
     e0 = real(expectationvalue(ψ0, HJ) / 2)
 
     # 严格施加（W * ψ 的规范代表；二参数 mult 已删除，等价表达）
-    apply_exact(W, ψ) = CanonicalIMPS((W * DenseIMPS(collect(ψ.AL))).As)
+    apply_exact(W, ψ) = CanonicalIMPS((W * NonCanonicalIMPS(collect(ψ.AL))).As)
 
     # 恒等哈密顿量：WI 演化 MPO = 恒等，mult 后状态不变
     # （timeevompo(::SparseIMPO)；δ = -im·dt 即实时演化 exp(-i·H·dt)）

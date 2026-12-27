@@ -150,14 +150,14 @@ Densify into the package's `(wl, u, wr, d)` MPO tensor string.
 tompotensors(H::SparseIMPO) = [tompotensor(H[i]) for i in 1:length(H)]
 
 """
-    DenseIMPO(H::SparseIMPO) -> DenseIMPO
+    NonCanonicalIMPO(H::SparseIMPO) -> NonCanonicalIMPO
 
 Dense periodic MPO conversion (mirrors MPSKit's `DenseMPO(H)`).
 Note: the identity channel becomes explicit, so environments fall back to the
 transfer-matrix dominant-eigenvector path.
 """
-DenseIMPO(H::SparseIMPO) = DenseIMPO(tompotensors(H))
+NonCanonicalIMPO(H::SparseIMPO) = NonCanonicalIMPO(tompotensors(H))
 
-# 单个 Schur bulk 的周期 DenseIMPO 表示：`DenseIMPO([tompotensor(bulk)])`
+# 单个 Schur bulk 的周期 NonCanonicalIMPO 表示：`NonCanonicalIMPO([tompotensor(bulk)])`
 # （原 infinite_mpo 的「D 并入恒等通道」变体删除——与 tompotensor 的 Schur
 # 布局重复，且在含 NN 项的 bulk 上语义不同）。

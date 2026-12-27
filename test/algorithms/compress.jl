@@ -76,8 +76,8 @@ end
     @test all(bonddim(ψkw, ℓ) == 4 for ℓ in 1:2)
     @test ismixedcanonical(ψkw)
 
-    # ---- Dense 版（DenseIMPS：纯张量串，键 profile 调整即全部工作） ----
-    ρ = DenseIMPS([randn(T, 3, 2, 3), randn(T, 3, 2, 3)])
+    # ---- Dense 版（NonCanonicalIMPS：纯张量串，键 profile 调整即全部工作） ----
+    ρ = NonCanonicalIMPS([randn(T, 3, 2, 3), randn(T, 3, 2, 3)])
     ρref = deepcopy(ρ)
     changebond!(ρ; D = 5, noise = 0)                # 扩键：零填充，态不变
     @test all(bonddim(ρ, ℓ) == 5 for ℓ in 1:2)
@@ -85,7 +85,7 @@ end
     changebond!(ρ; D = 2)                           # 缩键：截取前导子块
     @test all(bonddim(ρ, ℓ) == 2 for ℓ in 1:2)
     # 已达标 ⇒ 提前返回，张量串不被改动
-    ρ2 = DenseIMPS([randn(T, 2, 2, 2), randn(T, 2, 2, 2)])
+    ρ2 = NonCanonicalIMPS([randn(T, 2, 2, 2), randn(T, 2, 2, 2)])
     ref2 = deepcopy(ρ2)
     changebond!(ρ2; D = 2)
     @test ρ2.As[1] == ref2.As[1] && ρ2.As[2] == ref2.As[2]
@@ -133,8 +133,8 @@ end
     @test W6.AL[1] == ref6.AL[1] && W6.AR[1] == ref6.AR[1] &&
           W6.C[1] == ref6.C[1] && W6.AC[1] == ref6.AC[1]
 
-    # ---- Dense 版（DenseIMPO：纯张量串） ----
-    ω = DenseIMPO([randn(T, 3, 2, 3, 2), randn(T, 3, 2, 3, 2)])
+    # ---- Dense 版（NonCanonicalIMPO：纯张量串） ----
+    ω = NonCanonicalIMPO([randn(T, 3, 2, 3, 2), randn(T, 3, 2, 3, 2)])
     ωref = deepcopy(ω)
     changebond!(ω; D = 5, noise = 0)                # 扩键：零填充，态不变
     @test all(bonddim(ω, ℓ) == 5 for ℓ in 1:2)
@@ -173,8 +173,8 @@ end
     @test abs(real(dot(y4, y4b))) /
           sqrt(abs(dot(y4, y4)) * abs(dot(y4b, y4b))) ≈ 1 atol = 1e-3
 
-    # MPO 版：CanonicalIMPO 与 DenseIMPO（随机谱平缓，两者均为重叠最大化
-    # 收敛停点，断言一致到收敛差异内）；DenseIMPO 输入同样返回 CanonicalIMPO
+    # MPO 版：CanonicalIMPO 与 NonCanonicalIMPO（随机谱平缓，两者均为重叠最大化
+    # 收敛停点，断言一致到收敛差异内）；NonCanonicalIMPO 输入同样返回 CanonicalIMPO
     Wd = rand_denseimpo(T, [2, 2]; D = 6)
     Wc = CanonicalIMPO(collect(Wd.Ws))
     Vc, _, _ = compress(Wc, VOMPS(D = 3))
@@ -186,7 +186,7 @@ end
 
 @testset "compress：变分解结构唯一性（引擎间与重复运行）" begin
     # 给定相同 D，最优压缩结构由转移算符主本征对唯一决定：同一引擎在不同
-    # 环境随机冷启动流下重复运行、VOMPS/IDMRG 引擎间、DenseIMPO/CanonicalIMPO
+    # 环境随机冷启动流下重复运行、VOMPS/IDMRG 引擎间、NonCanonicalIMPO/CanonicalIMPO
     # 入口间均收敛到同一解（环境冷启动 randn 化不影响解的结构唯一性）
     T = ComplexF64
     Random.seed!(83)
@@ -197,7 +197,7 @@ end
     Random.seed!(7001)
     Vk, _, _ = compress(Wc, VOMPS(D = 3))
     @test fidelity(Vk, Vref) > 1 - 1e-6
-    # 入口类型：DenseIMPO 与 CanonicalIMPO 为同一射线 → 同一解
+    # 入口类型：NonCanonicalIMPO 与 CanonicalIMPO 为同一射线 → 同一解
     Random.seed!(7002)
     Xd, _, _ = compress(Wd, VOMPS(D = 3))
     @test fidelity(Xd, Vref) > 1 - 1e-6
@@ -208,11 +208,11 @@ end
 end
 
 @testset "compress：MPO 输入一律返回 CanonicalIMPO 且 ismixedcanonical" begin
-    # 确认点 1：naive 兜底 / 短路不得直接透出 DenseIMPO——MPO 结果一律混合正则
+    # 确认点 1：naive 兜底 / 短路不得直接透出 NonCanonicalIMPO——MPO 结果一律混合正则
     T = ComplexF64
     Random.seed!(81)
     Wr = rand_denseimpo(T, [2, 2]; D = 3)
-    # 压缩路径：DenseIMPO 输入 → CanonicalIMPO
+    # 压缩路径：NonCanonicalIMPO 输入 → CanonicalIMPO
     y2, _, _ = compress(Wr, VOMPS(D = 2))
     @test y2 isa CanonicalIMPO && max_bonddim(y2) == 2 && ismixedcanonical(y2)
     # IDMRG 路径同
@@ -222,7 +222,7 @@ end
     # 算符值整体缩放但射线严格不变），仍为 CanonicalIMPO
     yr0, _, _ = compress(Wr, VOMPS(D = 3))
     @test yr0 isa CanonicalIMPO && ismixedcanonical(yr0)
-    dr = vec(_dense_mpo_repr(DenseIMPO(yr0)))
+    dr = vec(_dense_mpo_repr(noncanonical(yr0)))
     dw = vec(_dense_mpo_repr(Wr))
     ls = dot(dr, dw) / dot(dr, dr)
     @test norm(dw .- ls .* dr) / norm(dw) < 1e-9
@@ -246,14 +246,14 @@ end
     @test abs(dot(out, yh)) / sqrt(abs(dot(out, out)) * abs(dot(yh, yh))) ≈ 1 atol = 1e-8
 
     # mult!（mpo·mps，初猜 out 提供 D）
-    W = DenseIMPO([randn(T, 3, 2, 3, 2), randn(T, 3, 2, 3, 2)])
+    W = NonCanonicalIMPO([randn(T, 3, 2, 3, 2), randn(T, 3, 2, 3, 2)])
     out = randomimps(T, [2, 2]; D = 4)
     mult!(out, W, ψ1, VOMPS(D = 4))
     ym, _, _ = mult(W, ψ1, VOMPS(D = 4))
     @test abs(dot(out, ym)) / sqrt(abs(dot(out, out)) * abs(dot(ym, ym))) ≈ 1 atol = 1e-8
 
     # mult!（mpo·mpo）
-    W2 = DenseIMPO([randn(T, 3, 2, 3, 2), randn(T, 3, 2, 3, 2)])
+    W2 = NonCanonicalIMPO([randn(T, 3, 2, 3, 2), randn(T, 3, 2, 3, 2)])
     outo = CanonicalIMPO([randn(T, 3, 2, 3, 2), randn(T, 3, 2, 3, 2)])
     mult!(outo, W, W2, VOMPS(D = 3))
     yo, _, _ = mult(W, W2, VOMPS(D = 3))
@@ -280,10 +280,10 @@ end
     gh = svdguess_hadamard(ψ1, ψ2, 5)
     @test max_bonddim(gh) ≤ 5 && ismixedcanonical(gh)
 
-    W = DenseIMPO([randn(T, 3, 2, 3, 2), randn(T, 3, 2, 3, 2)])
+    W = NonCanonicalIMPO([randn(T, 3, 2, 3, 2), randn(T, 3, 2, 3, 2)])
     gm = svdguess_mult(W, ψ1, 4)
     @test max_bonddim(gm) ≤ 4 && ismixedcanonical(gm)
-    W2 = DenseIMPO([randn(T, 3, 2, 3, 2), randn(T, 3, 2, 3, 2)])
+    W2 = NonCanonicalIMPO([randn(T, 3, 2, 3, 2), randn(T, 3, 2, 3, 2)])
     gmm = svdguess_mult(W, W2, 5)
     @test gmm isa CanonicalIMPO && max_bonddim(gmm) ≤ 5 && ismixedcanonical(gmm)
 
@@ -298,7 +298,7 @@ end
     # InfiniteOrthogonalize（闭合键真实键谱截断，对齐 FMA 的 _canonicalize!
     # 初猜语义），初猜 ≈ D=6 变分最优
     U = timeevompo(heisenberg_hamiltonian(T = T), -im * 0.2, WII())
-    Wbig = U * U                                  # DenseIMPO，键 16、谱衰减好
+    Wbig = U * U                                  # NonCanonicalIMPO，键 16、谱衰减好
     Wc = CanonicalIMPO(collect(Wbig.Ws))          # 规范形态（下游 canonicalize! 后）
     g0 = svdguess_compress(Wc, 6)                 # MPO 进 MPO 出（truncate! 通道）
     @test g0 isa CanonicalIMPO
@@ -345,7 +345,7 @@ end
     @test fidelity(CanonicalIMPS(gv), gd) ≈ 1 atol = 1e-10
     gmv = svdguess_mult(W.Ws, ψ1.AL, 4)
     @test fidelity(CanonicalIMPS(gmv), gm) ≈ 1 atol = 1e-10
-    W3 = DenseIMPO([randn(T, 3, 2, 3, 2), randn(T, 3, 2, 3, 2)])
+    W3 = NonCanonicalIMPO([randn(T, 3, 2, 3, 2), randn(T, 3, 2, 3, 2)])
     nvm = CanonicalIMPS([InfiniteMPSAlgorithms._mult_site(W3[ℓ], ψa.AL[ℓ]) for ℓ in 1:2])
     gme = svdguess_mult(W3, ψa, 9)                            # 键 rank ≤ 12 ⇒ D = 9 有截断
     @test max_bonddim(gme) ≤ 9 && ismixedcanonical(gme)

@@ -371,7 +371,7 @@ end
               kwargs...) -> (W, err)
 
 In-place bond truncation of the mixed-canonical chain（语义对齐 InfiniteTEMPO
-的 `toiadt!`/`toipt!` finalize；装配模式与 `gaugefix!(::InfiniteOrthogonalize)`
+的 `toiadt!`/`toipt!` finalize；装配模式与 `canonicalize(::InfiniteOrthogonalize)`
 同构——**截断 + 完全重正则化**，全程无除法）：
 
 1. 逐键对中心矩阵 `C[ℓ]` 做 SVD 截断（方案 `trunc`：键维上限/谱下限等
@@ -421,7 +421,7 @@ function truncate!(ψ::CanonicalIMPS;
         @tensor An[a, s, b] := conj(Um[x, a]) * ψ.AL[ℓ][x, s, y] * Us[ℓ][y, b]
         As[ℓ] = An
     end
-    # 完全重正则化（与 gaugefix!(::InfiniteOrthogonalize) 同构）：AL 由 QR 精确
+    # 完全重正则化（与 canonicalize(::InfiniteOrthogonalize) 同构）：AL 由 QR 精确
     # 装配、AR 由 LQ 重建、C 由 fixed point 重解——无 /C 除法，无不自洽放大
     gaugefix!(ψ, As, Matrix{T}(Diagonal(Ss[N])); order = :LR, kwargs...)
     return ψ, err

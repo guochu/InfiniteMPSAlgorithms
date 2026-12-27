@@ -8,11 +8,11 @@
 # `_taylor_*` 全套）由 FiniteMPSAlgorithms 提供
 #（`src/algorithms/timeevo/{w1w2,taylorcluster}.jl`，两侧移植自同一
 # TEMPO/MPSKit 源）；本文件只保留 infinite 侧的方法扩展：`SparseIMPO` 的
-# 逐站演化 + `DenseIMPO` 装配（δ 即指数系数本身——实时/虚时由用户经 δ
+# 逐站演化 + `NonCanonicalIMPO` 装配（δ 即指数系数本身——实时/虚时由用户经 δ
 # 指定，同 TDVP `integrate` 的约定）。
 
 """
-    timeevompo(H::SparseIMPO, δ, alg::Union{WI,WII}) -> DenseIMPO
+    timeevompo(H::SparseIMPO, δ, alg::Union{WI,WII}) -> NonCanonicalIMPO
 
 Build the periodic time-evolution MPO approximating `exp(δ·H)` — the
 `SparseIMPO` method of FiniteMPSAlgorithms' `timeevompo` (mirrors MPSKit's
@@ -21,17 +21,17 @@ Build the periodic time-evolution MPO approximating `exp(δ·H)` — the
 TDVP `integrate` 的约定. Internally implements the W^I/W^II block-exponential
 schemes: the Schur tensor of **every site** in the unit cell is evolved
 separately (mirroring MPSKit's `tmap(H.Ws) do W ... end` +
-`DenseIMPO(PeriodicArray(O))`), supporting arbitrary unit-cell lengths.
+`NonCanonicalIMPO(PeriodicArray(O))`), supporting arbitrary unit-cell lengths.
 """
 function timeevompo(H::SparseIMPO, δ::Number, alg::Union{WI,WII})
     # mirroring MPSKit: evolve the Schur tensor of every site in the unit cell
     # (supports arbitrary unit-cell lengths)
     O = [timeevompo(W, δ, alg) for W in H.Ws]
-    return DenseIMPO(O)
+    return NonCanonicalIMPO(O)
 end
 
 """
-    timeevompo(H::SparseIMPO, δ, alg::TaylorCluster) -> DenseIMPO
+    timeevompo(H::SparseIMPO, δ, alg::TaylorCluster) -> NonCanonicalIMPO
 
 Build the periodic time-evolution MPO approximating `exp(δ·H)` with the
 `N`-th order Taylor cluster expansion ([`TaylorCluster`](@ref)；MPSKit
@@ -69,5 +69,5 @@ function timeevompo(H::SparseIMPO, δ::Number, alg::TaylorCluster)
             O[i][r, :, c, :] .= blk
         end
     end
-    return DenseIMPO(O)
+    return NonCanonicalIMPO(O)
 end

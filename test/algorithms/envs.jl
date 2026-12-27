@@ -66,8 +66,8 @@ end
     @test abs(dot(ψp, ψu) / (norm(ψp) * norm(ψu)) - 1) < 1e-12
     @test abs(real(expectationvalue(ψp, Hs)) - E0) < 1e-10
 
-    # 非均匀 MPO（同一算符）：DenseIMPO 通道也必须给出同一期望值
-    Hd = DenseIMPO([randn(T, 3, 2, 3, 2) for _ in 1:3])
+    # 非均匀 MPO（同一算符）：NonCanonicalIMPO 通道也必须给出同一期望值
+    Hd = NonCanonicalIMPO([randn(T, 3, 2, 3, 2) for _ in 1:3])
     Ed0 = real(expectationvalue(ψu, Hd))
     @test abs(real(expectationvalue(ψu, _padbond(Hd, 2, 1))) - Ed0) < 1e-10
 end
@@ -88,8 +88,8 @@ end
     @test abs(real(expectationvalue(ψ, (1, 2) => O12)) - 1) < 1e-10
     @test isfinite(entropy(ψ, 2))
 
-    # MPO 层：DenseIMPO / CanonicalIMPO 逐站物理维不同
-    H1 = DenseIMPO([randn(T, 1, dims[ℓ], 1, dims[ℓ]) for ℓ in 1:3])
+    # MPO 层：NonCanonicalIMPO / CanonicalIMPO 逐站物理维不同
+    H1 = NonCanonicalIMPO([randn(T, 1, dims[ℓ], 1, dims[ℓ]) for ℓ in 1:3])
     @test phydims(H1) == dims
     W = CanonicalIMPO([randn(T, 2, dims[ℓ], 2, dims[ℓ]) for ℓ in 1:3])
     @test ismixedcanonical(W)
@@ -140,7 +140,7 @@ end
     y, _, _ = compress(ψ, VOMPS(D = 6, maxiter = 10))
     @test phydims(y) == dims
     # 严格施加（W * ψ 的规范代表；二参数 mult 已删除，等价表达）
-    apply_exact(W, ψ) = CanonicalIMPS((W * DenseIMPS(collect(ψ.AL))).As)
+    apply_exact(W, ψ) = CanonicalIMPS((W * NonCanonicalIMPS(collect(ψ.AL))).As)
     ym = apply_exact(H1, ψ)
     @test phydims(ym) == dims
     @test phydims(superoperator(H1)) == [dims[ℓ]^2 for ℓ in 1:3]

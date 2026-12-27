@@ -58,8 +58,8 @@ _parent(p::PeriodicArray) = p.data
     AbstractInfiniteMPS{T<:Number}
 
 Abstract supertype of the infinite (periodically tiled) MPS representations:
-[`CanonicalIMPS`](@ref)（混合规范存储）与 [`DenseIMPS`](@ref)（原始张量串）。
-两者共享 `AL`/`AR`/`AC`/`C` 的家族访问接口（`DenseIMPS` 经 `getproperty` 视图
+[`CanonicalIMPS`](@ref)（混合规范存储）与 [`NonCanonicalIMPS`](@ref)（原始张量串）。
+两者共享 `AL`/`AR`/`AC`/`C` 的家族访问接口（`NonCanonicalIMPS` 经 `getproperty` 视图
 提供：`AL`/`AR`/`AC` 返回数据的周期视图、`C` 返回 [`BondView`](@ref) 单位矩阵
 视图），因此以 `ψ.AL[ℓ]` / `ψ.C[ℓ]`（周期下标）消费家族数据的算法对两者皆可用。
 """
@@ -69,17 +69,17 @@ abstract type AbstractInfiniteMPS{T<:Number} end
     AbstractInfiniteMPO{T<:Number}
 
 Abstract supertype of the infinite MPO representations: [`CanonicalIMPO`](@ref)
-（混合规范存储）、[`DenseIMPO`](@ref)（原始张量串）与 [`SparseIMPO`](@ref)
+（混合规范存储）、[`NonCanonicalIMPO`](@ref)（原始张量串）与 [`SparseIMPO`](@ref)
 （Schur 稀疏哈密顿量容器）。`AL`/`AR`/`AC` 周期视图 + `C` 单位矩阵视图的家族
-接口由 `DenseIMPO`/`CanonicalIMPO` 提供（变分算术通道 compress/mult/hadamard
+接口由 `NonCanonicalIMPO`/`CanonicalIMPO` 提供（变分算术通道 compress/mult/hadamard
 据此直接消费两类输入）；`SparseIMPO` 不提供家族视图、不参与这些通道（需要
-dense/canonical 表示时显式 `DenseIMPO(H)`/`CanonicalIMPO(...)` 转换，或走其
+dense/canonical 表示时显式 `NonCanonicalIMPO(H)`/`CanonicalIMPO(...)` 转换，或走其
 Schur 专用通道：DMRGCache/expectationvalue/timeevompo）。
 """
 abstract type AbstractInfiniteMPO{T<:Number} end
 
 "`scalartype`（家族标量类型）：由抽象类型的标量参数直接给出——五个具体
-链/算符类型（`DenseIMPS`/`CanonicalIMPS`/`DenseIMPO`/`CanonicalIMPO`/
+链/算符类型（`NonCanonicalIMPS`/`CanonicalIMPS`/`NonCanonicalIMPO`/`CanonicalIMPO`/
 `SparseIMPO`）共用，子类无需再各自定义。"
 scalartype(::Type{<:AbstractInfiniteMPS{T}}) where {T} = T
 scalartype(::Type{<:AbstractInfiniteMPO{T}}) where {T} = T
@@ -87,7 +87,7 @@ scalartype(::Type{<:AbstractInfiniteMPO{T}}) where {T} = T
 """
     BondView(parent) <: AbstractVector{Matrix{scalartype(parent)}}
 
-`C` 家族的单位矩阵视图（[`DenseIMPS`](@ref)/[`DenseIMPO`](@ref)/[`SparseIMPO`](@ref)
+`C` 家族的单位矩阵视图（[`NonCanonicalIMPS`](@ref)/[`NonCanonicalIMPO`](@ref)/[`SparseIMPO`](@ref)
 的 `getproperty` 接口用）：无中心矩阵数据的链上，`C[ℓ]` 按约定取**单位矩阵**，
 维度由 `parent.AL` 的键维推断（`C[ℓ]` 作用在键 ℓ 上，为
 `(site ℓ 右键维, site ℓ+1 左键维)` 的恒等方阵）。只读视图：`getindex` 以

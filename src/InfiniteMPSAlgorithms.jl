@@ -45,7 +45,10 @@ using FiniteMPSAlgorithms.Defaults: alg_orth_trunc, alg_trunc
 #   timeevompo/phydim(phydims)/bonddim/vectorize/devectorize/superoperator/
 #   fidelity/infidelity/expectationvalue/entanglement_spectrum/changebond!/
 #   compress(compress!)/mult(mult!)/hadamard(hadamard!)/tompotensors/
-#   svdguess_{mult,hadamard,compress} 与 TEBD 门族——门类型本身
+#   svdguess_{mult,hadamard,compress}/canonicalize（FMA 版作用于有限链
+#   CanonicalMPS，本包版 canonicalize(As::NonCanonicalIMPS/NonCanonicalIMPO,
+#   alg::InfiniteOrthogonalize) 返回 infinite CanonicalIMPS/CanonicalIMPO）
+#   与 TEBD 门族——门类型本身
 #   （AbstractGate/Gate；FMA 已将 GateOp 更名为 Gate，并新增
 #   Gate(positions, op, phydims) 矩阵构造）与基础接口（positions/shift）
 #   同为 FMA 提供（单一 Gate 类型不再区分 UnitaryGate/GeneralGate；
@@ -72,7 +75,7 @@ import FiniteMPSAlgorithms: distance, distance2, ⊙, truncate!, tompotensor,
                              tompotensors, svdguess_mult, svdguess_hadamard,
                              svdguess_compress,
                              apply!, swap!, positions, shift,
-                             AbstractGate, Gate
+                             AbstractGate, Gate, canonicalize
 import TensorOperations: scalartype
 
 include("utility.jl")
@@ -80,6 +83,10 @@ include("utility.jl")
 # ---- data structures (states) ----
 include("states/canonicalmps.jl")
 include("states/infinitemps.jl")
+# NonCanonicalIMPO 类型本体须在 states/ortho_exact.jl 之前 include
+# （canonicalize(::NonCanonicalIMPO, ::InfiniteOrthogonalize) 的签名引用）；
+# 本文件只依赖 utility.jl 的抽象类型与 BondView，无 states 依赖
+include("operators/infinitempo.jl")
 include("states/canonicalmpo.jl")
 include("states/linalg.jl")
 include("states/ortho.jl")
@@ -87,7 +94,6 @@ include("states/ortho_exact.jl")
 include("states/constructors.jl")
 
 # ---- operators ----
-include("operators/infinitempo.jl")
 include("operators/mpohamiltonian.jl")
 include("operators/linalg.jl")
 # SchurMPOTensor 类型本体与全部块级操作（含 ::ExpDecayOpSum/ExpDecayOpTerm
@@ -148,14 +154,14 @@ export
     tsvd, tsvd!, leftorth, leftorth!, rightorth, rightorth!,
     OrthogonalFactorizationAlgorithm, QR, QRpos, LQ, LQpos, SVD, SDD, Polar, tie,
     # data structures
-    CanonicalIMPS, DenseIMPS, DenseIMPO, CanonicalIMPO,
+    CanonicalIMPS, NonCanonicalIMPS, NonCanonicalIMPO, CanonicalIMPO,
     scalartype, phydim, phydims, max_bonddim, bonddim, dag, eachsite,
-    ismixedcanonical, mixedcanonical_errors,
+    ismixedcanonical, mixedcanonical_errors, noncanonical,
     norm, normalize!, dot,
     # constructors
     randomimps, prodimps, identityimpo, randomimpo,
     # gauges
-    gaugefix!, regauge!,
+    gaugefix!, regauge!, canonicalize,
     LeftCanonical, RightCanonical, MixedCanonical, InfiniteOrthogonalize,
     # transfer matrices and fixed points
     TransferMatrix, push_env_left, push_env_right, fixedpoint, linsolve, regularize!,

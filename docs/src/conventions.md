@@ -126,7 +126,7 @@ operator amplitude is not restored after compression. Consequently:
 
 ### 5. Canonical storage conversions
 
-[`DenseIMPO(W::CanonicalIMPO)`](@ref) collects the **left-canonical** family
+[`noncanonical(W::CanonicalIMPO)`](@ref) collects the **left-canonical** family
 `W.AL` (not `W.AC`): `tr(∏ AL[ℓ])` is the gauge-invariant operator amplitude
 (equal to the construction input amplitude up to a positive real scalar),
 whereas `tr(∏ AC[ℓ])` is `C`-weighted and gauge dependent. Using `AL` makes

@@ -189,7 +189,7 @@ end
     @test phydim(W, 1) == 2 && phydim(W, 2) == 3
     @test phydims(W) == [2, 3]
     Wd = rand_denseimpo(T, [2, 3]; D = 2)
-    M = CanonicalIMPO(collect(Wd.Ws))             # DenseIMPO → CanonicalIMPO（方算符）
+    M = CanonicalIMPO(collect(Wd.Ws))             # NonCanonicalIMPO → CanonicalIMPO（方算符）
     @test phydim(M, 1) == 2 && phydim(M, 2) == 3
     @test phydims(M) == [2, 3]
     # 非方算符（du ≠ dd）：融合物理维非完全平方数，转换 kernel 即拒绝
@@ -219,18 +219,18 @@ end
     @test_throws UndefKeywordError randomimpo(2)
 end
 
-@testset "DenseIMPS：scalar / hadamard / dot / norm / fidelity / distance" begin
+@testset "NonCanonicalIMPS：scalar / hadamard / dot / norm / fidelity / distance" begin
     T = ComplexF64
     Random.seed!(21)
     ψ1 = randomimps(T, [2, 3]; D = 4)
     ψ2 = randomimps(T, [2, 3]; D = 4)
-    d1 = DenseIMPS(collect(ψ1.AL))
-    d2 = DenseIMPS(collect(ψ2.AL))
+    d1 = NonCanonicalIMPS(collect(ψ1.AL))
+    d2 = NonCanonicalIMPS(collect(ψ2.AL))
     n1 = norm(ψ1)
 
     # scalar 乘法：只缩放第一个张量；态 = α·ψ（非射线）
     d1α = 3.5 * d1
-    @test d1α isa DenseIMPS
+    @test d1α isa NonCanonicalIMPS
     @test norm(d1α) ≈ 3.5 * n1 atol = 1e-10
     @test norm(d1 / 2.5) ≈ n1 / 2.5 atol = 1e-10
     @test norm(-d1) ≈ n1 atol = 1e-10
@@ -263,7 +263,7 @@ end
 
     # ⊙（严格 hadamard）：物理维不变、键维 = 4·4，波形逐点乘积（原始串严格成立）
     h = d1 ⊙ d2
-    @test h isa DenseIMPS && phydims(h) == [2, 3] && max_bonddim(h) == 16
+    @test h isa NonCanonicalIMPS && phydims(h) == [2, 3] && max_bonddim(h) == 16
     w1 = _dense_trace(collect(d1.As))
     w2 = _dense_trace(collect(d2.As))
     @test _dense_trace(collect(h.As)) ≈ w1 .* w2 atol = 1e-10 * max(abs(w1[1] * w2[1]), 1)
@@ -333,7 +333,7 @@ end
     @test errw2 > 0
 end
 
-@testset "gaugefix!(InfiniteOrthogonalize)：精确混合正则化（mixedcanonicalize2!）" begin
+@testset "canonicalize(InfiniteOrthogonalize)：精确混合正则化（mixedcanonicalize2!）" begin
     Random.seed!(31)
 
     # ---- 良态链 + 随机规范变换：射线不变、严格正则（~1e-14）、normalize 语义 ----
@@ -349,8 +349,9 @@ end
         end
         ψ0 = CanonicalIMPS([copy(a) for a in As])
         # 输出恒归一：射线不变、标量类型保持（实链不升复）
-        ψ = CanonicalIMPS([copy(a) for a in As])
-        gaugefix!(ψ, Asg, InfiniteOrthogonalize())
+        ψ, err = canonicalize(NonCanonicalIMPS(Asg), InfiniteOrthogonalize())
+        @test ψ isa CanonicalIMPS
+        @test err == 0                      # 随机满秩链：默认 trunc 不触发截断
         @test ismixedcanonical(ψ; tol = 1e-10)
         @test scalartype(ψ) == T
         @test fidelity(ψ, ψ0) > 1 - 1e-10
@@ -369,8 +370,9 @@ end
         Asblkg[ℓ] = Ag
     end
     ψref = CanonicalIMPS([copy(a) for a in A2])
-    ψ = CanonicalIMPS([copy(a) for a in Asblk])
-    gaugefix!(ψ, Asblkg, InfiniteOrthogonalize(trunc = truncrelerr(ϵ = 1e-10)))
+    ψ, err = canonicalize(NonCanonicalIMPS(Asblkg),
+                          InfiniteOrthogonalize(trunc = truncrelerr(ϵ = 1e-10)))
+    @test err > 0                        # 零块方向的丢弃计入账目
     @test bonddim(ψ, 1) == 2 && bonddim(ψ, 2) == 2
     @test ismixedcanonical(ψ; tol = 1e-10)
     @test fidelity(ψ, ψref) > 1 - 1e-10
@@ -381,8 +383,9 @@ end
     # 三个正则误差与截断强度无关，恒 ~alg_gauge.tol（截断不自洽只进射线精度）
     ψs0 = CanonicalIMPS([randn(ComplexF64, 4, 2, 4) for _ in 1:2])
     Asg = collect(ψs0.AL)
-    ψs = copy(ψs0)
-    gaugefix!(ψs, Asg, InfiniteOrthogonalize(trunc = truncdim(2)))
+    ψs, errs = canonicalize(NonCanonicalIMPS(Asg),
+                            InfiniteOrthogonalize(trunc = truncdim(2)))
+    @test errs > 0                       # 真截断：白化路径的丢弃权重进账目
     @test bonddim(ψs, 1) == 2 && bonddim(ψs, 2) == 2
     @test maximum(mixedcanonical_errors(ψs)) < 1e-10
     @test 0 < fidelity(ψs, ψs0) < 1                   # 真截断：射线改变
@@ -399,8 +402,9 @@ end
             Wsg[ℓ] = Wg
         end
         W0 = CanonicalIMPO([copy(W) for W in Ws])
-        W = CanonicalIMPO([copy(W) for W in Ws])
-        gaugefix!(W, Wsg, InfiniteOrthogonalize())
+        W, err = canonicalize(NonCanonicalIMPO(Wsg), InfiniteOrthogonalize())
+        @test W isa CanonicalIMPO
+        @test err == 0                      # MPS 视图同样无截断
         @test ismixedcanonical(W; tol = 1e-10)
         @test scalartype(W) == T
         @test fidelity(W, W0) > 1 - 1e-10        # Hilbert–Schmidt 保真度
@@ -421,9 +425,11 @@ end
         Av = [reshape(vcat(r1', r2', (1.0e-6 * randn(12))'), 3, 4, 3)]  # 行堆叠 (3, 12) → 单站 (3, 4, 3)
         ψref = CanonicalIMPS([copy(Av[1])])
         for envtol in (1.0e-8, 1.0e-12)          # 键维不得依赖环境求解容差
-            ψ = CanonicalIMPS([copy(Av[1])])
-            gaugefix!(ψ, Av, InfiniteOrthogonalize(trunc = truncdimcutoff(D = 10, ϵ = 1.0e-12),
-                                                   alg_environments = (; tol = envtol, maxiter = 1000)))
+            ψ, err = canonicalize(NonCanonicalIMPS(Av),
+                                  InfiniteOrthogonalize(trunc = truncdimcutoff(D = 10, ϵ = 1.0e-12),
+                                                        alg_environments = (; tol = envtol, maxiter = 1000)))
+            @test err == 0                       # 账目语义：1e-6 行的丢弃发生在
+                                                 # chol_split 白化（方向截断），不进 SVD 账目
             @test bonddim(ψ, 1) == 2             # 次方向保留、数值零行丢弃
             @test fidelity(ψ, ψref) > 1 - 1.0e-6
         end

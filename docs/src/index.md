@@ -12,7 +12,7 @@ extend.
 
 - **Data structures** — `CanonicalIMPS` / `CanonicalIMPO` in the mixed
   canonical form (`AL` / `AR` / `C` / `AC` families with periodic indexing),
-  mirroring MPSKit's `InfiniteMPS` layout, plus `DenseIMPO` and the
+  mirroring MPSKit's `InfiniteMPS` layout, plus `NonCanonicalIMPO` and the
   Schur-structured `SparseIMPO`.
 - **Ground state** — single-site variational uniform MPS (`VUMPS`) and
   infinite DMRG (`IDMRG`) with Galerkin-residual convergence criteria,
@@ -90,7 +90,7 @@ mult!(out, W, ψ, VOMPS(D = 4))             # in-place: D taken from `out` (alg.
 ```
 
 The strict (compression-free) constructions are the typed operators
-`W1 * W2` / `W * ψ` / `hadamard(ψ1, ψ2)` on the raw `DenseIMPO`/`DenseIMPS`
+`W1 * W2` / `W * ψ` / `hadamard(ψ1, ψ2)` on the raw `NonCanonicalIMPO`/`NonCanonicalIMPS`
 containers (no canonicalization; `CanonicalIMPS`/`CanonicalIMPO` inputs are
 not accepted — convert explicitly first), plus the two-argument canonical
 form `mult(W, ψ)`（mpo·mpo 组合的规范代表即 `CanonicalIMPO(W1 * W2)`）. The `naive_*` twins of

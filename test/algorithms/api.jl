@@ -189,7 +189,7 @@ end
     @test leftenv(envs0, 1) ≈ I4
     @test rightenv(envs0, 1) ≈ I4
 
-    # 二元稠密 MPO：哈密顿量通道（DenseIMPO 可直接作基态哈密顿量）
+    # 二元稠密 MPO：哈密顿量通道（NonCanonicalIMPO 可直接作基态哈密顿量）
     @test DMRGCache(ψ, identityimpo(T, [2])) isa DMRGCache
 
     # 三元环境（below, nothing, above）：恒等通道 ∝ I（overlap 通道）
@@ -201,7 +201,7 @@ end
     κ = dot(I4, L3) / dot(I4, I4)
     @test norm(L3 - κ * I4) / norm(I4) < 1e-9
 
-    # 三元 DenseIMPO：MPO 施加通道
+    # 三元 NonCanonicalIMPO：MPO 施加通道
     @test MultCache(ψ, identityimpo(T, [2]), ψ) isa MultCache
 
     # recalculate!：重算后能量不变
@@ -300,20 +300,20 @@ end
     T = ComplexF64
     Random.seed!(26)
     # 继承关系
-    @test DenseIMPS <: AbstractInfiniteMPS && CanonicalIMPS <: AbstractInfiniteMPS
-    @test DenseIMPO <: AbstractInfiniteMPO && CanonicalIMPO <: AbstractInfiniteMPO
+    @test NonCanonicalIMPS <: AbstractInfiniteMPS && CanonicalIMPS <: AbstractInfiniteMPS
+    @test NonCanonicalIMPO <: AbstractInfiniteMPO && CanonicalIMPO <: AbstractInfiniteMPO
     @test SparseIMPO <: AbstractInfiniteMPO
 
-    # DenseIMPS：AL/AR/AC 即原始张量串本体（PeriodicVector 周期存储、无拷贝），
+    # NonCanonicalIMPS：AL/AR/AC 即原始张量串本体（PeriodicVector 周期存储、无拷贝），
     # C 为 BondView 单位矩阵视图（维度与键匹配、周期取模）
-    ψd = DenseIMPS([randn(T, 3, 2, 3), randn(T, 3, 2, 3)])
+    ψd = NonCanonicalIMPS([randn(T, 3, 2, 3), randn(T, 3, 2, 3)])
     @test ψd.As isa PeriodicVector
     @test ψd.AL === ψd.As && ψd.AR === ψd.As && ψd.AC === ψd.As
     @test ψd.AL[3] === ψd.As[1] && ψd.AL[0] === ψd.As[2]
     @test ψd.C isa BondView && length(ψd.C) == 2 && size(ψd.C) == (2,)
     @test ψd.C[1] == Matrix{T}(I, 3, 3) && ψd.C[3] == ψd.C[1]
-    # DenseIMPO 同理（rank-4 张量串）
-    Wd = DenseIMPO([randn(T, 2, 2, 2, 2), randn(T, 2, 2, 2, 2)])
+    # NonCanonicalIMPO 同理（rank-4 张量串）
+    Wd = NonCanonicalIMPO([randn(T, 2, 2, 2, 2), randn(T, 2, 2, 2, 2)])
     @test Wd.AL === Wd.Ws && Wd.AL[0] === Wd.Ws[2] && Wd.AC[1] === Wd.Ws[1]
     @test Wd.C[2] == Matrix{T}(I, 2, 2)
     # SparseIMPO：Schur 哈密顿量容器——不提供 AL/AR/AC/C 家族视图（Schur 块访问
@@ -324,39 +324,39 @@ end
     @test length(ψd) == length(ψc) && phydims(ψd) == phydims(ψc)
     @test eachsite(ψd) == 1:2
 
-    # randomimps / CanonicalIMPS(::DenseIMPS) 的 kwargs 透传（→ gaugefix!）
+    # randomimps / CanonicalIMPS(::NonCanonicalIMPS) 的 kwargs 透传（→ gaugefix!）
     ψkw = randomimps(T, [2, 2]; D = 4, tol = 1e-12)
     @test ψkw isa CanonicalIMPS && ismixedcanonical(ψkw)
     ψck = CanonicalIMPS(ψd; tol = 1e-12)
     @test ψck isa CanonicalIMPS
-    @test fidelity(DenseIMPS(ψck), ψd) > 1 - 1e-10
+    @test fidelity(noncanonical(ψck), ψd) > 1 - 1e-10
 end
 
-@testset "严格代数的 lcm 单胞：DenseIMPO * DenseIMPS 与严格 hadamard" begin
+@testset "严格代数的 lcm 单胞：NonCanonicalIMPO * NonCanonicalIMPS 与严格 hadamard" begin
     T = ComplexF64
     Random.seed!(27)
-    ψ2 = DenseIMPS([randn(T, 2, 2, 2), randn(T, 2, 2, 2)])
-    ψ3 = DenseIMPS([randn(T, 3, 2, 3), randn(T, 3, 2, 3), randn(T, 3, 2, 3)])
+    ψ2 = NonCanonicalIMPS([randn(T, 2, 2, 2), randn(T, 2, 2, 2)])
+    ψ3 = NonCanonicalIMPS([randn(T, 3, 2, 3), randn(T, 3, 2, 3), randn(T, 3, 2, 3)])
     W3 = rand_denseimpo(T, [2, 2, 2]; D = 2)
     # W（L = 3）× ψ（N = 2）⇒ 输出单胞 lcm = 6、键维 = 因子乘积
     Wψ = W3 * ψ2
-    @test Wψ isa DenseIMPS && length(Wψ) == 6
+    @test Wψ isa NonCanonicalIMPS && length(Wψ) == 6
     @test bonddim(Wψ, 1) == 4
     # 逐周期平铺语义：site ℓ = _mult_site(W[mod1(ℓ,3)], ψ[mod1(ℓ,2)])
     @test Wψ[5] == InfiniteMPSAlgorithms._mult_site(W3[2], ψ2[1])
     # 严格 hadamard（⊙）：(N₁ = 2, N₂ = 3) ⇒ 6，键维 = 乘积
     h32 = ψ2 ⊙ ψ3
-    @test h32 isa DenseIMPS && length(h32) == 6 && bonddim(h32, 1) == 6
+    @test h32 isa NonCanonicalIMPS && length(h32) == 6 && bonddim(h32, 1) == 6
     # 逐周期平铺语义
     @test h32[4] == InfiniteMPSAlgorithms._naive_hadamard_tensor(ψ2[2], ψ3[1])
     # 同单胞输入行为不变（lcm = N）
-    @test length(W3 * DenseIMPS(collect(ψ3.As))) == 3
+    @test length(W3 * NonCanonicalIMPS(collect(ψ3.As))) == 3
     # 逐站物理维不匹配仍抛错
-    @test_throws DimensionMismatch (ψ2 ⊙ DenseIMPS([randn(T, 2, 3, 2),
+    @test_throws DimensionMismatch (ψ2 ⊙ NonCanonicalIMPS([randn(T, 2, 3, 2),
                                                     randn(T, 2, 3, 2)]))
 end
 
-@testset "DenseIMPO 构造、周期下标与标量代数" begin
+@testset "NonCanonicalIMPO 构造、周期下标与标量代数" begin
     T = ComplexF64
     Random.seed!(31)
     ψ = randomimps(T, [2, 2]; D = 5)
@@ -382,7 +382,7 @@ end
     @test Wc !== I2 && Wc[1] == I2[1] && Wc[1] !== I2[1]
 
     # bond 不匹配抛错
-    @test_throws DimensionMismatch DenseIMPO([randn(T, 2, 2, 3, 2), randn(T, 2, 2, 2, 2)])
+    @test_throws DimensionMismatch NonCanonicalIMPO([randn(T, 2, 2, 3, 2), randn(T, 2, 2, 2, 2)])
 end
 
 @testset "Schur / Sparse MPO 层与 Hamiltonian 块代数" begin
@@ -426,8 +426,8 @@ end
     @test tompotensor(J12)[1, :, 1, :] ≈ Matrix{T}(I, 2, 2)
 
     # 稠密转换
-    Hd = DenseIMPO(tfim_hamiltonian(T = T))
-    @test Hd isa DenseIMPO && max_bonddim(Hd) == 3
+    Hd = NonCanonicalIMPO(tfim_hamiltonian(T = T))
+    @test Hd isa NonCanonicalIMPO && max_bonddim(Hd) == 3
 end
 
 @testset "模型与自旋算符" begin
@@ -440,12 +440,12 @@ end
 
     # tfim 便捷模型返回三件套
     m = tfim(; J = 1.0, h = 1.0, T = T)
-    @test m.mpo isa DenseIMPO && m.bulk isa SchurMPOTensor
+    @test m.mpo isa NonCanonicalIMPO && m.bulk isa SchurMPOTensor
     @test m.hamiltonian isa SparseIMPO
 
     # 无 on-site、无最近邻项的 bulk 只有恒等通道（2-site 单胞期望 = 2）
     empty_bulk = bulk_mpo(zeros(T, 2, 2), Tuple{Float64,Matrix{T},Matrix{T}}[])
-    W0 = DenseIMPO([tompotensor(empty_bulk)])
+    W0 = NonCanonicalIMPO([tompotensor(empty_bulk)])
     ρ = prodimps(T, [2, 2], [1, 1])
     @test abs(expectationvalue(ρ, W0) - 2) < 1e-12
 end
@@ -553,9 +553,9 @@ end
     @test gL ≈ I atol = 1e-10
     @tensor rec[a, p, c] := ALv[1][a, p, b] * M.C[1][b, c]
     @test rec ≈ Mv.AC[1] atol = 1e-9
-    # 构造经 MPS 规范化：DenseIMPO(M) 收集 AL，与输入 W 平行即可——
+    # 构造经 MPS 规范化：noncanonical(M) 收集 AL，与输入 W 平行即可——
     # 整体相位/比例是规范自由度（λ 被 normalize!(C) 吸收），不作要求
-    dM = _dense_mpo_repr(DenseIMPO(M))
+    dM = _dense_mpo_repr(noncanonical(M))
     dW = _dense_mpo_repr(Wd)
     ls = dot(vec(dM), vec(dW)) / dot(vec(dM), vec(dM))
     @test norm(vec(dW) .- ls .* vec(dM)) / norm(vec(dW)) < 1e-8

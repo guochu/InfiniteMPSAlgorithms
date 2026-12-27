@@ -3,18 +3,18 @@ import InfiniteMPSAlgorithms: isidentitylevel, isemptylevel  # 不再导出，�
 @testset "SparseIMPO 与模型构造" begin
     T = ComplexF64
 
-    # bulk → DenseIMPO 构造
+    # bulk → NonCanonicalIMPO 构造
     Hm, bulk = heisenberg_xxz(T = T)
-    @test Hm isa DenseIMPO
+    @test Hm isa NonCanonicalIMPO
     @test length(Hm) == 1
     @test bonddim(Hm, 1) == 5   # 2 单位层 + 3 个通道（SxSx/SySy/SzSz 共 3 个 NN 项）
 
-    # DenseIMPO 通道（MPSKit InfiniteMPO 通道的对标实现）：VUMPS/IDMRG 可直接
+    # NonCanonicalIMPO 通道（MPSKit InfiniteMPO 通道的对标实现）：VUMPS/IDMRG 可直接
     # 求基态——该通道的「能量」为周期 trace 收缩（含恒等层 bookkeeping，见
-    # DMRGCache 的 DenseIMPO 版说明）；恒等层结构的收敛较慢，这里只断言可跑且
+    # DMRGCache 的 NonCanonicalIMPO 版说明）；恒等层结构的收敛较慢，这里只断言可跑且
     # 期望有限，与 MPSKit 的一致性由 concordance 测试固化（同参数收敛能量对比）。
     # 投影有效哈密顿量因环境简并非严格厄米，局部求解显式用 Arnoldi
-    Hd = DenseIMPO(tfim_hamiltonian(T = T))
+    Hd = NonCanonicalIMPO(tfim_hamiltonian(T = T))
     alg_dense = Defaults.alg_eigsolve(; ishermitian = false)
     ψd, envsd, _ = find_groundstate(randomimps(T, [2, 2]; D = 10), Hd,
                                     VUMPS(D = 10, maxiter = 300, tol = 1e-9,
@@ -86,7 +86,7 @@ end
 
     # timeevompo 路径（SparseIMPO 的逐 site Schur tensor 演化，δ = -τ 虚时）
     U = timeevompo(H, -0.01, WII())
-    @test U isa DenseIMPO
+    @test U isa NonCanonicalIMPO
 end
 
 @testset "矩形 Schur 链（非方阵 SchurMPOTensor，unitcell = 3）" begin
@@ -112,7 +112,7 @@ end
     @test_throws ArgumentError bonddim(H)              # 非均匀层数：0 参版报错
     @test_throws DimensionMismatch SparseIMPO([W1, W1, W3])  # 链式闭合破坏
     @test size(tompotensor(H[1])) == (2, 2, 3, 2)
-    Hd = DenseIMPO(H)
+    Hd = NonCanonicalIMPO(H)
     @test [bonddim(Hd, ℓ) for ℓ in 1:3] == [3, 2, 2]   # 稠密化保持键 profile
 
     # 逐层环境：lefts 的 w 维 = 键 ℓ-1 层数、rights 的 = 键 ℓ 层数
@@ -156,13 +156,13 @@ end
 
     # 逐站 Schur 演化（W^II）在矩形链上可装配
     U = timeevompo(H, -0.01, WII())
-    @test U isa DenseIMPO
+    @test U isa NonCanonicalIMPO
 end
 
-@testset "DenseIMPO / CanonicalIMPO 非均匀键（unitcell 内 bonddim 不同）" begin
+@testset "NonCanonicalIMPO / CanonicalIMPO 非均匀键（unitcell 内 bonddim 不同）" begin
     T = ComplexF64
     Random.seed!(4)
-    Wd = DenseIMPO([randn(T, 2, 2, 3, 2), randn(T, 3, 2, 2, 2), randn(T, 2, 2, 2, 2)])
+    Wd = NonCanonicalIMPO([randn(T, 2, 2, 3, 2), randn(T, 3, 2, 2, 2), randn(T, 2, 2, 2, 2)])
     @test [bonddim(Wd, ℓ) for ℓ in 1:3] == [3, 2, 2]
     @test max_bonddim(Wd) == 3
 
@@ -172,14 +172,14 @@ end
     @test Wc isa CanonicalIMPO
     @test [bonddim(Wc, ℓ) for ℓ in 1:3] == [3, 2, 2]
     @test ismixedcanonical(Wc)
-    @test fidelity(DenseIMPO(Wc), Wd) ≈ 1 atol = 1e-8
+    @test fidelity(noncanonical(Wc), Wd) ≈ 1 atol = 1e-8
 
     # vectorize / devectorize 往返保持键 profile
     Wrt = devectorize(vectorize(Wd))
     @test [bonddim(Wrt, ℓ) for ℓ in 1:3] == [3, 2, 2]
     @test all(ℓ -> size(Wrt[ℓ]) == size(Wd[ℓ]), 1:3)
 
-    # 非均匀键 DenseIMPO 的期望值通道（主本征向量环境）
+    # 非均匀键 NonCanonicalIMPO 的期望值通道（主本征向量环境）
     ψ = randomimps(T, 3; d = 2, D = 4)
     @test isfinite(real(expectationvalue(ψ, Wd)))
 end

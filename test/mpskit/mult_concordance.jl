@@ -3,12 +3,12 @@
 #
 # MPSKit 0.13 相关实现：
 # - `Base.:*(mpo1, mpo2)`：朴素 fuse_mul_mpo 乘法 ↔ 本包 `W1 * W2`；
-# - `Base.:*(mpo, mps)`：朴素 MPO·MPS 施加 ↔ 本包 `W * DenseIMPS(...)`；
+# - `Base.:*(mpo, mps)`：朴素 MPO·MPS 施加 ↔ 本包 `W * NonCanonicalIMPS(...)`；
 # - `MPSKit.approximate(ψ₀, (O, ψ), VOMPS()/IDMRG())`：变分施加
 #   ↔ 本包 mult(W, ψ, alg)（D 由 alg.D 提供）。
 # 对比基准按语义分档，且一律"periodic-repr 辅助 + 包内 infinite 语义主判"：
 # - 同尺度语义（两侧构造确定性同尺度，如严格乘法）：包内 `distance` +
-#   `fidelity(::DenseIMPO, ::DenseIMPO)`（vectorize 转移矩阵语义，无相位/
+#   `fidelity(::NonCanonicalIMPO, ::NonCanonicalIMPO)`（vectorize 转移矩阵语义，无相位/
 #   尺度自由 / 射线语义）；
 # - 射线语义（变分不动点输出带归一化自由、迭代中间态）：包内 `fidelity`；
 # - `_dense_mpo_repr`（稠密周期 trace）把 Infinite MPO 当成有限环 MPO 处理，
@@ -25,10 +25,10 @@ Dψ = 4                   # ψ 键维
 Dw = 3                   # W 键维
 
 ψ = randomimps(T, fill(d, N); D = Dψ)
-W1 = DenseIMPO(randomimpo(T, fill(d, N); D = Dw))
-W2 = DenseIMPO(randomimpo(T, fill(d, N); D = 2))
+W1 = noncanonical(randomimpo(T, fill(d, N); D = Dw))
+W2 = noncanonical(randomimpo(T, fill(d, N); D = 2))
 
-@testset "* (DenseIMPO, DenseIMPO) ≡ MPSKit *(DenseIMPO, DenseIMPO)" begin
+@testset "* (NonCanonicalIMPO, NonCanonicalIMPO) ≡ MPSKit *(NonCanonicalIMPO, NonCanonicalIMPO)" begin
     P = W1 * W2
     PO = to_mpskit(W1) * to_mpskit(W2)
     # 两侧都是朴素精确乘法 ⇒ 同一算符同一尺度：包内 infinite 语义主判
@@ -39,9 +39,9 @@ W2 = DenseIMPO(randomimpo(T, fill(d, N); D = 2))
     @test mpo_ray_residual(P, from_mpskit(PO)) < 1e-10
 end
 
-@testset "* (DenseIMPO, DenseIMPS) ≡ MPSKit *(DenseIMPO, InfiniteMPS)" begin
-    Kψd = W1 * DenseIMPS(collect(ψ.AL))
-    # 本包：朴素 fuse 后的原始 DenseIMPS 取稠密波形
+@testset "* (NonCanonicalIMPO, NonCanonicalIMPS) ≡ MPSKit *(NonCanonicalIMPO, InfiniteMPS)" begin
+    Kψd = W1 * NonCanonicalIMPS(collect(ψ.AL))
+    # 本包：朴素 fuse 后的原始 NonCanonicalIMPS 取稠密波形
     Kψ = vec(_dense_mps_repr(Kψd))
     # MPSKit：朴素施加结果（自身规范化的 AL）
     ϕ = to_mpskit(W1) * to_mpskit(ψ)
@@ -51,7 +51,7 @@ end
     # （两侧构造归一化不同，尺度自由是本场景的真实自由度）
     ls = dot(Kψ, Kmk) / dot(Kψ, Kψ)
     @test norm(Kmk .- ls .* Kψ) / norm(Kmk) < 1e-10
-    @test fidelity(Kψd, DenseIMPS(from_mpskit(ϕ))) > 1 - 1.0e-10
+    @test fidelity(Kψd, noncanonical(from_mpskit(ϕ))) > 1 - 1.0e-10
 end
 
 @testset "mult VOMPS ≡ MPSKit approximate VOMPS" begin
@@ -92,8 +92,8 @@ end
         @test y isa CanonicalIMPO && ismixedcanonical(y)
         # 变分输出带归一化自由 ⇒ 射线语义：包内 fidelity 主判 + periodic-repr
         # 射线残差辅助
-        @test fidelity(DenseIMPO(y), W2) > 1 - 1.0e-8
-        @test mpo_ray_residual(DenseIMPO(y), W2) < 1e-6
+        @test fidelity(noncanonical(y), W2) > 1 - 1.0e-8
+        @test mpo_ray_residual(noncanonical(y), W2) < 1e-6
     end
     # 变分复合 vs 朴素精确：满键维时 overlap = N 且稠密表示平行。变分输出是
     # 归一化代表元（转移谱 |λ(y)| = 1，而 |λ(W1*W2)| = 0.258 ⇒ 周期 trace
@@ -101,6 +101,6 @@ end
     # distance(s·y, W1*W2) ≈ 2e-6，即求解地板，无任何结构误差）——整体尺度
     # 是变分输出的真实自由度，这正是必须用射线语义而非严格距离的实例
     y, _, _ = mult(W1, W2, VOMPS(D = 6, maxiter = 300, tol = 1e-12))
-    @test fidelity(DenseIMPO(y), W1 * W2) > 1 - 1.0e-8
-    @test mpo_ray_residual(DenseIMPO(y), W1 * W2) < 1e-6
+    @test fidelity(noncanonical(y), W1 * W2) > 1 - 1.0e-8
+    @test mpo_ray_residual(noncanonical(y), W1 * W2) < 1e-6
 end

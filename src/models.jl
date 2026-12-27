@@ -1,4 +1,4 @@
-# ---------------- physical models (Schur bulk → DenseIMPO; Schur level matrices → SparseIMPO) ----------------
+# ---------------- physical models (Schur bulk → NonCanonicalIMPO; Schur level matrices → SparseIMPO) ----------------
 #
 # H = Σᵢ h1ᵢ + Σᵢ Σₚ coeffₚ · aₚ,ᵢ ⊗ bₚ,ᵢ₊₁ (on-site + nearest neighbor;
 # periodic boundary conditions)
@@ -12,7 +12,7 @@
 module Models
 
 using ..InfiniteMPSAlgorithms: scalartype, SchurMPOTensor, SparseIMPO,
-                               DenseIMPO, tompotensor
+                               NonCanonicalIMPO, tompotensor
 
 export bulk_mpo, mpohamiltonian,
        heisenberg_hamiltonian, tfim_hamiltonian, heisenberg_xxz, tfim,
@@ -127,14 +127,14 @@ end
 `H = J Σ (SˣSˣ + SʸSʸ + Δ SᶻSᶻ) − h Σ Sᶻ`（含 Sy，缺省 ComplexF64，同
 `heisenberg_hamiltonian`）。For J=Δ=1 the ground-state energy
 density is `1/4 − ln2`. Returns `(; mpo, bulk, hamiltonian)`: `mpo` is the
-periodic `DenseIMPO` (的周期 trace 完整收缩适合做**时间演化生成元**，见
+periodic `NonCanonicalIMPO` (的周期 trace 完整收缩适合做**时间演化生成元**，见
 `timeevompo`)、`bulk` the Schur bulk，`hamiltonian` 是同一模型的
-`SparseIMPO`（**求能量用这个**：闭列公式，见 `DMRGCache` 的 `DenseIMPO`
+`SparseIMPO`（**求能量用这个**：闭列公式，见 `DMRGCache` 的 `NonCanonicalIMPO`
 版说明）。
 """
 function heisenberg_xxz(; J::Real = 1.0, Δ::Real = 1.0, h::Real = 0.0, T::Type = ComplexF64)
     bulk = bulk_mpo(-h * Sz(T), [(J, Sx(T), Sx(T)), (J, Sy(T), Sy(T)), (J * Δ, Sz(T), Sz(T))])
-    return (; mpo = DenseIMPO([tompotensor(bulk)]), bulk = bulk,
+    return (; mpo = NonCanonicalIMPO([tompotensor(bulk)]), bulk = bulk,
             hamiltonian = heisenberg_hamiltonian(; J = J, Δ = Δ, h = h, T = T))
 end
 
@@ -142,14 +142,14 @@ end
     tfim(; J=1.0, h=1.0, T=Float64) -> (; mpo, bulk, hamiltonian)
 
 Transverse-field Ising model `H = −J Σ σˣσˣ − h Σ σᶻ`. For J=h=1 the
-ground-state energy density is `−4/π`. `mpo` 是周期 `DenseIMPO`（适合做时间演化
+ground-state energy density is `−4/π`. `mpo` 是周期 `NonCanonicalIMPO`（适合做时间演化
 生成元，见 `timeevompo`）、`bulk` 是 Schur bulk、`hamiltonian` 是同一模型的
-`SparseIMPO`（**求能量用这个**：闭列公式，见 `DMRGCache` 的 `DenseIMPO`
+`SparseIMPO`（**求能量用这个**：闭列公式，见 `DMRGCache` 的 `NonCanonicalIMPO`
 版说明）。
 """
 function tfim(; J::Real = 1.0, h::Real = 1.0, T::Type = Float64)
     bulk = bulk_mpo(-h * σz(T), [(-J, σx(T), σx(T))])
-    return (; mpo = DenseIMPO([tompotensor(bulk)]), bulk = bulk,
+    return (; mpo = NonCanonicalIMPO([tompotensor(bulk)]), bulk = bulk,
             hamiltonian = tfim_hamiltonian(; J = J, h = h, T = T))
 end
 
@@ -173,7 +173,7 @@ function fermi_hubbard(; t::Real = 1.0, U::Real = 0.0, μ::Real = 0.0, T::Type =
     h1 = U * n_updn - μ * n
     pairs = [(-t, a_up, c_up), (-t, a_dn, c_dn)]
     bulk = bulk_mpo(h1, pairs)
-    return (; mpo = DenseIMPO([tompotensor(bulk)]), bulk = bulk,
+    return (; mpo = NonCanonicalIMPO([tompotensor(bulk)]), bulk = bulk,
             hamiltonian = SparseIMPO([mpohamiltonian(h1, pairs)]))
 end
 

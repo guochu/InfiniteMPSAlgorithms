@@ -1,32 +1,36 @@
-# ---------------- DenseIMPS linear algebra (strict operations & overlaps) ----------------
+# ---------------- NonCanonicalIMPS linear algebra (strict operations & overlaps) ----------------
 #
-# 严格（无压缩、无规范化的）DenseIMPS 线性运算：scalar 乘法、Hadamard 乘积，
+# 严格（无压缩、无规范化的）NonCanonicalIMPS 线性运算：scalar 乘法、Hadamard 乘积，
 # 以及基于转移矩阵主导本征值的重叠泛函（dot / norm / fidelity / infidelity /
-# distance / distance2）。这些运算只支持 `DenseIMPS`——`CanonicalIMPS` 不参与
+# distance / distance2）。这些运算只支持 `NonCanonicalIMPS`——`CanonicalIMPS` 不参与
 # 分派（需要时显式 `CanonicalIMPS(collect(ψ.As))` 转换）。
 
 # ---- scalar multiplication (MPSKit convention: scale only the first tensor;
 #      scaling every tensor would change the state to αᴺ·ψ) ----
 
-"`DenseIMPS(ψ)`: plain（未规范化）副本，取左正则串 `ψ.AL`——`tr(∏AL)` 是规范
-不变的态幅（`DenseIMPO(W::CanonicalIMPO) = DenseIMPO(W.AL)` 的 MPS 对应）。"
-DenseIMPS(ψ::CanonicalIMPS) = DenseIMPS(ψ.AL)
+"""
+    noncanonical(ψ::CanonicalIMPS) -> NonCanonicalIMPS
+
+Plain（未规范化）副本，取左正则串 `ψ.AL`——`tr(∏AL)` 是规范不变的态幅
+（`noncanonical(W::CanonicalIMPO)` 的 MPS 对应）。
+"""
+noncanonical(ψ::CanonicalIMPS) = NonCanonicalIMPS(ψ.AL)
 
 "`CanonicalIMPS(ψ; kwargs...)`: 混合规范化的副本（`CanonicalIMPS(ψ.As;
 kwargs...)` 的显式转换，`kwargs` 透传 `gaugefix!`）。"
-CanonicalIMPS(ψ::DenseIMPS; kwargs...) = CanonicalIMPS(ψ.As; kwargs...)
+CanonicalIMPS(ψ::NonCanonicalIMPS; kwargs...) = CanonicalIMPS(ψ.As; kwargs...)
 
-function Base.:*(α::Number, ψ::DenseIMPS)
+function Base.:*(α::Number, ψ::NonCanonicalIMPS)
     out = [copy(a) for a in ψ.As]
     out[1] = α .* out[1]
-    return DenseIMPS(out)
+    return NonCanonicalIMPS(out)
 end
-Base.:*(ψ::DenseIMPS, α::Number) = α * ψ
-Base.:/(ψ::DenseIMPS, α::Number) = (1 / α) * ψ
-Base.:-(ψ::DenseIMPS) = (-one(scalartype(ψ))) * ψ
+Base.:*(ψ::NonCanonicalIMPS, α::Number) = α * ψ
+Base.:/(ψ::NonCanonicalIMPS, α::Number) = (1 / α) * ψ
+Base.:-(ψ::NonCanonicalIMPS) = (-one(scalartype(ψ))) * ψ
 
 """
-    copyphyims(ψ::DenseIMPS) -> DenseIMPO
+    copyphyims(ψ::NonCanonicalIMPS) -> NonCanonicalIMPO
 
 Reinterpret the MPS `ψ` as an operator chain on the same bond dimension
 (reference: FiniteMPSAlgorithms' `copyphydims`): every site tensor
@@ -36,7 +40,7 @@ bra and the ket side. Applying the result to another MPS reproduces the
 element-wise (Hadamard) product, so `copyphyims(ψ1) * ψ2 ≡ ψ1 ⊙ ψ2`
 (the alignment of `mult` and `hadamard`).
 """
-function copyphyims(ψ::DenseIMPS)
+function copyphyims(ψ::NonCanonicalIMPS)
     T = scalartype(ψ)
     data = Vector{Array{T,4}}(undef, length(ψ))
     for ℓ in 1:length(ψ)
@@ -48,7 +52,7 @@ function copyphyims(ψ::DenseIMPS)
         end
         data[ℓ] = W
     end
-    return DenseIMPO(data)
+    return NonCanonicalIMPO(data)
 end
 
 # ---- Hadamard (Schur) product ----
@@ -81,7 +85,7 @@ function _naive_hadamard_tensor(A1::AbstractArray{T,3}, A2::AbstractArray{U,3}) 
 end
 
 """
-    ⊙(ψ1::DenseIMPS, ψ2::DenseIMPS) -> DenseIMPS
+    ⊙(ψ1::NonCanonicalIMPS, ψ2::NonCanonicalIMPS) -> NonCanonicalIMPS
 
 Strict (compression-free) Hadamard/Schur product（重载 FiniteMPSAlgorithms 的
 unicode 算符 `⊙`，与其 `CanonicalMPS` 版本同语义）— the naive exact
@@ -96,25 +100,25 @@ periodic trace yields the **elementwise waveform product**,
 No canonicalization or normalization is performed — the raw zipped tensor
 string is returned. For the variational compression use `hadamard(ψ1, ψ2, alg)`.
 """
-function ⊙(ψ1::DenseIMPS, ψ2::DenseIMPS)
+function ⊙(ψ1::NonCanonicalIMPS, ψ2::NonCanonicalIMPS)
     N1, N2 = length(ψ1), length(ψ2)
     L = lcm(N1, N2)
     all(size(ψ1[_mod1(ℓ, N1)], 2) == size(ψ2[_mod1(ℓ, N2)], 2) for ℓ in 1:L) ||
         throw(DimensionMismatch("⊙ requires equal per-site physical dimensions"))
-    return DenseIMPS([_naive_hadamard_tensor(ψ1[_mod1(ℓ, N1)], ψ2[_mod1(ℓ, N2)])
+    return NonCanonicalIMPS([_naive_hadamard_tensor(ψ1[_mod1(ℓ, N1)], ψ2[_mod1(ℓ, N2)])
                       for ℓ in 1:L])
 end
 
 # ---- overlaps (transfer-matrix dominant eigenvalues) ----
 
 """
-    LinearAlgebra.dot(ψ1::DenseIMPS, ψ2::DenseIMPS; krylovdim = Defaults.krylovdim)
+    LinearAlgebra.dot(ψ1::NonCanonicalIMPS, ψ2::NonCanonicalIMPS; krylovdim = Defaults.krylovdim)
 
 `⟨ψ1|ψ2⟩`: dominant eigenvalue of the double-layer transfer matrix
 (KrylovKit Arnoldi; plain-array counterpart of the [`CanonicalIMPS`](@ref)
 method — no canonicalization is performed on either side).
 """
-function LinearAlgebra.dot(ψ1::DenseIMPS, ψ2::DenseIMPS;
+function LinearAlgebra.dot(ψ1::NonCanonicalIMPS, ψ2::NonCanonicalIMPS;
                            krylovdim::Int = Defaults.krylovdim)
     T = promote_type(scalartype(ψ1), scalartype(ψ2))
     # 转移矩阵作用在键 N（site 1 左侧）上：右键约定下即 bonddim(·, 0)
@@ -124,27 +128,27 @@ function LinearAlgebra.dot(ψ1::DenseIMPS, ψ2::DenseIMPS;
     return vals[1]
 end
 
-"`LinearAlgebra.norm(ψ::DenseIMPS; kwargs...) = sqrt(|⟨ψ, ψ⟩|)`（`kwargs` 透传
+"`LinearAlgebra.norm(ψ::NonCanonicalIMPS; kwargs...) = sqrt(|⟨ψ, ψ⟩|)`（`kwargs` 透传
 `dot`，如 `krylovdim`）。"
-function LinearAlgebra.norm(ψ::DenseIMPS; kwargs...)
+function LinearAlgebra.norm(ψ::NonCanonicalIMPS; kwargs...)
     return sqrt(abs(dot(ψ, ψ; kwargs...)))
 end
 
 """
-    fidelity(ψ1::DenseIMPS, ψ2::DenseIMPS; kwargs...) -> Real
-    infidelity(ψ1::DenseIMPS, ψ2::DenseIMPS; kwargs...) -> Real
+    fidelity(ψ1::NonCanonicalIMPS, ψ2::NonCanonicalIMPS; kwargs...) -> Real
+    infidelity(ψ1::NonCanonicalIMPS, ψ2::NonCanonicalIMPS; kwargs...) -> Real
 
 `fidelity = |⟨ψ1|ψ2⟩| / (‖ψ1‖·‖ψ2‖) ∈ [0, 1]`: the normalized ring overlap —
 invariant under independent overall phases and normalizations of the two
 states（`kwargs` 透传 `dot`，如 `krylovdim`）. `infidelity = 1 − fidelity`.
 """
-fidelity(ψ1::DenseIMPS, ψ2::DenseIMPS; kwargs...) =
+fidelity(ψ1::NonCanonicalIMPS, ψ2::NonCanonicalIMPS; kwargs...) =
     abs(dot(ψ1, ψ2; kwargs...)) / (norm(ψ1; kwargs...) * norm(ψ2; kwargs...))
-infidelity(ψ1::DenseIMPS, ψ2::DenseIMPS; kwargs...) = 1 - fidelity(ψ1, ψ2; kwargs...)
+infidelity(ψ1::NonCanonicalIMPS, ψ2::NonCanonicalIMPS; kwargs...) = 1 - fidelity(ψ1, ψ2; kwargs...)
 
 """
-    distance2(ψ1::DenseIMPS, ψ2::DenseIMPS) -> Real
-    distance(ψ1::DenseIMPS, ψ2::DenseIMPS) -> Real
+    distance2(ψ1::NonCanonicalIMPS, ψ2::NonCanonicalIMPS) -> Real
+    distance(ψ1::NonCanonicalIMPS, ψ2::NonCanonicalIMPS) -> Real
 
 `‖ψ1 − ψ2‖² = ‖ψ1‖² + ‖ψ2‖² − 2·Re⟨ψ1|ψ2⟩` (the absolute value guards against
 negative rounding; semantics aligned with FiniteMPSAlgorithms'
@@ -152,12 +156,12 @@ negative rounding; semantics aligned with FiniteMPSAlgorithms'
 `kwargs` 透传 `dot`（如 `krylovdim`）.
 
 Extends the `distance`/`distance2` imported from FiniteMPSAlgorithms（`import`
-集中在主文件）——其 plain-array 方法必须与本包 DenseIMPS 方法在同一函数对象上。
+集中在主文件）——其 plain-array 方法必须与本包 NonCanonicalIMPS 方法在同一函数对象上。
 """
-function distance2(ψ1::DenseIMPS, ψ2::DenseIMPS; kwargs...)
+function distance2(ψ1::NonCanonicalIMPS, ψ2::NonCanonicalIMPS; kwargs...)
     sA = real(dot(ψ1, ψ1; kwargs...))
     sB = real(dot(ψ2, ψ2; kwargs...))
     c = dot(ψ1, ψ2; kwargs...)
     return abs(sA + sB - 2 * real(c))
 end
-distance(ψ1::DenseIMPS, ψ2::DenseIMPS; kwargs...) = sqrt(distance2(ψ1, ψ2; kwargs...))
+distance(ψ1::NonCanonicalIMPS, ψ2::NonCanonicalIMPS; kwargs...) = sqrt(distance2(ψ1, ψ2; kwargs...))

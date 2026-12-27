@@ -47,7 +47,7 @@ end
 
 "两包收敛态的包内 fidelity（转移矩阵主导本征值的 infinite 射线语义主判；
 地板为 eigsolve 相对误差 ~1e-12 量级）。"
-_compress_fidelity(ya, yb) = fidelity(DenseIMPS(ya), DenseIMPS(yb))
+_compress_fidelity(ya, yb) = fidelity(noncanonical(ya), noncanonical(yb))
 
 "MPSKit `approximate` 的最小收敛轮数（单调谓词 ϵ(k) ≤ tol 的指数括号 + 二分；
 MPSKit 在第 k 轮扫掠后 ϵ ≤ tol 即提前返回，故 ϵ(k) 随 k 单调下降且 k ≥ iter*

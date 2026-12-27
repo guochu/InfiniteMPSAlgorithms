@@ -56,7 +56,7 @@ function _dense_trace(ALs)
 end
 
 _dense_mps_repr(ψ) = _dense_trace(collect(ψ.AL))
-_dense_mps_repr(ψ::DenseIMPS) = _dense_trace(collect(ψ))
+_dense_mps_repr(ψ::NonCanonicalIMPS) = _dense_trace(collect(ψ))
 
 # MPO：O[(u1…uN), (d1…dN)] = tr(∏ W[ℓ][:, u_ℓ, :, d_ℓ])
 function _dense_mpo_repr(W)
@@ -77,15 +77,15 @@ function _dense_mpo_repr(W)
 end
 
 """
-    rand_denseimpo([T=Float64,] phydims; D, rng=Random.default_rng()) -> DenseIMPO
+    rand_denseimpo([T=Float64,] phydims; D, rng=Random.default_rng()) -> NonCanonicalIMPO
 
-原始（未规范化、未定规范）DenseIMPO 随机 fixture：`randomimpo` 返回
+原始（未规范化、未定规范）NonCanonicalIMPO 随机 fixture：`randomimpo` 返回
 `CanonicalIMPO`（构造即混合规范），需要原始张量串的测试（严格 `*` / `⊙`、
 dense-vs-canonical 对照、稠密表示索引访问）用此构造。
 """
 rand_denseimpo(::Type{T}, phydims::AbstractVector{Int}; D::Int,
                rng::AbstractRNG = Random.default_rng()) where {T<:Number} =
-    DenseIMPO([randn(rng, T, D, phydims[ℓ], D, phydims[ℓ]) for ℓ in eachindex(phydims)])
+    NonCanonicalIMPO([randn(rng, T, D, phydims[ℓ], D, phydims[ℓ]) for ℓ in eachindex(phydims)])
 rand_denseimpo(phydims::AbstractVector{Int}; kwargs...) =
     rand_denseimpo(Float64, phydims; kwargs...)
 
@@ -146,16 +146,16 @@ function _padbond!(ψ::CanonicalIMPS, ℓ::Int, n::Int)
 end
 
 """
-把 `DenseIMPO` 第 `ℓ` 条 bond 的键维零填充放大到 χ+n：**同一算符**（新增 MPO
+把 `NonCanonicalIMPO` 第 `ℓ` 条 bond 的键维零填充放大到 χ+n：**同一算符**（新增 MPO
 通道全零），新指标一律追加在末尾（两侧位置必须一致）。
 """
-function _padbond(W::DenseIMPO, ℓ::Int, n::Int)
+function _padbond(W::NonCanonicalIMPO, ℓ::Int, n::Int)
     N = length(W)
     ℓn = mod1(ℓ + 1, N)
     Ws = [copy(w) for w in W.Ws]
     Ws[ℓ] = _zextdim(Ws[ℓ], n, 3)
     Ws[ℓn] = _zextdim(Ws[ℓn], n, 1)
-    return DenseIMPO(Ws)
+    return NonCanonicalIMPO(Ws)
 end
 
 "3 站点胞 TFI 的 `SparseIMPO`（unit cell = 3，用于非均匀键的单元胞测试）。"

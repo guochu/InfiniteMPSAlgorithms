@@ -31,7 +31,7 @@ function regularize!(v::AbstractMatrix, lvec::AbstractMatrix, rvec::AbstractMatr
     return v
 end
 
-function _dominant_env_matvec(op::Union{Nothing,DenseIMPO}, ψ::CanonicalIMPS, side::Symbol)
+function _dominant_env_matvec(op::Union{Nothing,NonCanonicalIMPO}, ψ::CanonicalIMPS, side::Symbol)
     N = length(ψ)
     identity = isnothing(op)
     return function matvec(v::AbstractVector)
@@ -80,7 +80,7 @@ function dominant_env(ψ::CanonicalIMPS; side::Symbol = :left, which::Symbol = :
     return dominant_env(nothing, ψ; side = side, which = which, kwargs...)
 end
 
-function dominant_env(op::Union{Nothing,DenseIMPO}, ψ::CanonicalIMPS;
+function dominant_env(op::Union{Nothing,NonCanonicalIMPO}, ψ::CanonicalIMPS;
                       side::Symbol = :left, which::Symbol = :LM,
                       tol::Real = Defaults.tol, krylovdim::Int = Defaults.krylovdim,
                       maxiter::Int = Defaults.maxiter)
@@ -237,15 +237,15 @@ end
     DMRGCache(ψ, operator) -> DMRGCache
 
 Environment cache of the Hamiltonian channel (ground-state VUMPS / IDMRG /
-TDVP and energy evaluation): `operator::Union{SparseIMPO,DenseIMPO}` —
+TDVP and energy evaluation): `operator::Union{SparseIMPO,NonCanonicalIMPO}` —
 the `w` dimension of an `SparseIMPO` equals the number of Schur levels
-(per-level solves); an `DenseIMPO` is a dense MPO Hamiltonian
+(per-level solves); an `NonCanonicalIMPO` is a dense MPO Hamiltonian
 (transfer-matrix dominant eigenvector).
 
 - `lefts[ℓ]`: the left environment of site ℓ, `(ket bond, w, ket bond)`;
 - `rights[ℓ]`: the right environment of site ℓ, `(ket bond, w, ket bond)`.
 """
-struct DMRGCache{H<:Union{SparseIMPO,DenseIMPO},K<:CanonicalIMPS,T} <: Environments
+struct DMRGCache{H<:Union{SparseIMPO,NonCanonicalIMPO},K<:CanonicalIMPS,T} <: Environments
     operator::H
     ket::K
     lefts::Vector{Array{T,3}}
@@ -257,20 +257,20 @@ operator 的单胞长度恒为其因子（N 是它的倍数），故最小公倍
 Base.length(envs::DMRGCache) = length(envs.ket)
 
 """
-    DMRGCache(ψ, W::DenseIMPO; kwargs...) -> DMRGCache
+    DMRGCache(ψ, W::NonCanonicalIMPO; kwargs...) -> DMRGCache
 
 Dense MPO Hamiltonian channel: transfer-matrix dominant eigenvector
-(Krylov Arnoldi). An `DenseIMPO` can be used directly as the Hamiltonian of
+(Krylov Arnoldi). An `NonCanonicalIMPO` can be used directly as the Hamiltonian of
 a ground-state search, as well as in `expectationvalue(ψ, W)`.
 
 !!! note "与 `SparseIMPO` 通道的语义差别（MPSKit 对齐）"
-    `DenseIMPO` 通道算的是**周期 trace 的完整收缩**（环境吃满 MPO 的 level
+    `NonCanonicalIMPO` 通道算的是**周期 trace 的完整收缩**（环境吃满 MPO 的 level
     指标），环境标度约定为 MPSKit `normalize!(::InfiniteEnvironments{DenseMPO})`：
     每个右环境做 Frobenius 归一、每个左环境按 C 通道投影
     `λ_i = ⟨C_i|H_C(i)|C_i⟩` 缩放。
 
     对**Hamiltonian 型** MPO（带闭合层结构），完整 trace 会额外计入恒等层
-    bookkeeping，因此 `expectationvalue(ψ, W::DenseIMPO)` 的值与真实能量相差一个
+    bookkeeping，因此 `expectationvalue(ψ, W::NonCanonicalIMPO)` 的值与真实能量相差一个
     与表示/态都有关的项（MPSKit 的 `expectation_value(ψ, ::InfiniteMPO)` 行为完全
     相同，N=1 时两者逐位一致）；**能量请走 `SparseIMPO` 通道**（闭列公式，
     `tfim_hamiltonian` 等），它对齐 MPSKit 的 `InfiniteMPOHamiltonian` 且精确。
@@ -281,7 +281,7 @@ a ground-state search, as well as in `expectationvalue(ψ, W)`.
     无此歧义（零填充下逐位不变）。时间推进用的 `timeevompo` 生成元接近恒等，
     该标度约定与 1 的偏差为 O(dt)，实际使用不受影响。
 """
-function DMRGCache(ψ::CanonicalIMPS, operator::DenseIMPO; kwargs...)
+function DMRGCache(ψ::CanonicalIMPS, operator::NonCanonicalIMPO; kwargs...)
     N = length(ψ)
     T = promote_type(scalartype(ψ), scalartype(operator))
     lefts = Vector{Array{T,3}}(undef, N)
@@ -528,7 +528,7 @@ the `DMRGCache` constructor, mirroring the dynamic environment tolerance of
 MPSKit's `recalculate!(...; alg_environments.tol)`.
 """
 function recalculate!(envs::DMRGCache, ψ::CanonicalIMPS,
-                      operator::Union{SparseIMPO,DenseIMPO} = envs.operator;
+                      operator::Union{SparseIMPO,NonCanonicalIMPO} = envs.operator;
                       kwargs...)
     # 热启动：把旧环境作为逐 level linsolve 的初值（对标 MPSKit 原地 recalculate!）
     old_lefts = envs.lefts
@@ -557,7 +557,7 @@ Mirrors MPSKit's `normalize!`:
 Prevents environment-norm blowup during IDMRG sweeps.
 """
 function normalize_envs!(envs::DMRGCache, below::CanonicalIMPS,
-                         operator::Union{DenseIMPO,SparseIMPO},
+                         operator::Union{NonCanonicalIMPO,SparseIMPO},
                          above::CanonicalIMPS)
     N = length(below)
     for i in 1:N
@@ -585,7 +585,7 @@ end
 
 Push the left environment from `site − 1` to `site` (the incremental update of
 the IDMRG sweep, mirroring MPSKit's `transfer_leftenv!`). `operator[ℓm]` 经
-`push_env_left` 多分派：DenseIMPO 走稠密 kernel、SparseIMPO 走 Schur 逐层
+`push_env_left` 多分派：NonCanonicalIMPO 走稠密 kernel、SparseIMPO 走 Schur 逐层
 块收缩特化（不稠密化）。
 """
 function transfer_leftenv!(envs::DMRGCache, ψ, operator, ψ2, site::Int)
